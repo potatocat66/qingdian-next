@@ -21,7 +21,22 @@
     }
   },
   "bundle": {
-    "active": false,
-    "icon": ["assets/icon.ico"]
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "assets/icon.ico",
+      "assets/icons/32x32.png",
+      "assets/icons/128x128.png",
+      "assets/icons/256x256.png",
+      "assets/icons/512x512.png"
+    ],
+    "category": "Utility",
+    "shortDescription": "轻点 · 跨平台连点/宏工具",
+    "longDescription": "轻点（QingDian）：轻量连点器与宏工具，支持 Windows / Linux / Android。",
+    "linux": {
+      "deb": {
+        "depends": []
+      }
+    }
   }
 }
