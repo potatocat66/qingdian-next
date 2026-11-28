@@ -50,11 +50,20 @@ cargo build -p qingdian-desktop
 | Android 找图 JNI / 脚本运行 | 仅有设计文档与找色 Kotlin 实现 |
 | 旧版功能微调（倒计时、窗口隐藏、点击音效细节） | 热键与音效已生效；其余部分设置已迁移，行为待逐项对齐 |
 
+## 文档索引
+
+- `README.md`：项目说明、平台矩阵、构建方式
+- `CHANGELOG.md`：重写版功能清单（0.1.0 未发布）
+- `docs/PLATFORM.md`：能力矩阵与降级策略
+- `docs/RELEASE-CHECKLIST.md`：发布前核对（含不发布条款）
+- `docs/ANDROID-JNI.md`：Android 复用 Rust 核心的设计
+
 ## 下一步建议
 
 1. 你在桌面运行一次新 exe，确认界面/连点/热键/托盘可用
 2. 允许后创建新仓库并启用 CI（三平台构建 + 模拟器/真机测试）
 3. 继续补齐 Wayland portal、Android JNI 找图、Linux 打包实测
 4. 全部通过后再讨论发布（发布前不推送、不打 tag、不建 Release）
+
 
 
