@@ -1,4 +1,4 @@
-﻿/target
+/target
 **/target
 *.exe
 *.pdb
@@ -7,3 +7,5 @@ build.log
 build.err
 apps/desktop/gen
 apps/desktop/target
+apps/desktop/gen/
+apps/desktop/target/
