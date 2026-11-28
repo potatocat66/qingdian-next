@@ -7,6 +7,11 @@ license.workspace = true
 [dependencies]
 qingdian-core = { path = "../core" }
 
+[dependencies.image]
+version = "0.25"
+default-features = false
+features = ["png", "jpeg", "bmp"]
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
@@ -14,3 +19,4 @@ windows-sys = { version = "0.59", features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
