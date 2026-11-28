@@ -157,7 +157,32 @@
     .swatches { display: flex; gap: 10px; align-items: center; }
     .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
     .swatch.active { border-color: var(--text); }
-    .save-row { display: flex; align-items: center; gap: 12px; }
+    .save-row {
+      position: sticky; bottom: 0; z-index: 30;
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 0 14px; margin-top: 4px;
+      background: linear-gradient(180deg, transparent, var(--bg) 26%);
+    }
+    #page-settings { padding-bottom: 10px; }
+
+    /* 右键菜单 */
+    .ctx-menu {
+      position: fixed; z-index: 220; min-width: 190px; display: none;
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      box-shadow: 0 14px 40px rgba(0,0,0,.22); padding: 6px;
+      animation: ctx-in .16s cubic-bezier(.34, 1.4, .64, 1);
+    }
+    .ctx-menu.show { display: block; }
+    @keyframes ctx-in { from { opacity: 0; transform: scale(.94) translateY(-4px); } to { opacity: 1; transform: none; } }
+    .ctx-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+      border-radius: 5px; cursor: pointer; font-size: 13px;
+      transition: background .12s ease, color .12s ease;
+    }
+    .ctx-item:hover { background: var(--hover); }
+    .ctx-item.danger { color: #C42B1C; }
+    .ctx-item .accel { margin-left: auto; color: var(--muted); font-size: 11px; }
+    .ctx-sep { height: 1px; background: var(--border); margin: 5px 6px; }
     .hint { color: var(--muted); font-size: 12px; }
 
     /* 录制页 */
@@ -259,7 +284,7 @@
         <div class="logo">◤</div>
         <div class="titles">
           <h1>轻点</h1>
-          <div class="subtitle">轻量自动化 · Rust + Tauri 2 · 后台常驻 · v0.1 anim</div>
+          <div class="subtitle">轻量自动化 · Rust + Tauri 2 · 后台常驻 · v0.1 anim3</div>
         </div>
         <div class="hotkeys">
           <span><b id="hkClick">F8</b>连点</span>
@@ -664,6 +689,8 @@
     </div>
   </div>
 
+  <div class="ctx-menu" id="ctxMenu"></div>
+
   <script>
     const invoke = (cmd, args) => {
       if (!window.__TAURI__) return Promise.reject(new Error('非 Tauri 环境'));
@@ -918,6 +945,19 @@
         div.querySelector('.name').textContent = item.name;
         div.querySelector('.meta').textContent = item.actions + ' 个动作 · 循环' + (item.loopEnabled ? '开' : '关') + (item.loopIntervalMs ? ' · ' + item.loopIntervalMs + 'ms' : '');
         div.onclick = () => selectMacro(item.name);
+        div.oncontextmenu = (event) => {
+          event.preventDefault();
+          showContextMenu(event.clientX, event.clientY, [
+            { label: '开始宏', accel: 'F9', action: () => { selectMacro(item.name).then(() => $('macroRun').click()); } },
+            { label: '停止宏', action: () => { invoke('stop_macro').catch(() => {}); } },
+            '-',
+            { label: '复制宏', action: () => { selectMacro(item.name).then(() => $('macroCopy').click()); } },
+            { label: '重命名', accel: 'F2', action: () => { selectMacro(item.name).then(() => $('macroRename').click()); } },
+            { label: '删除宏', danger: true, accel: 'Shift+Del', action: () => { selectMacro(item.name).then(() => $('macroDelete').click()); } },
+            '-',
+            { label: '新建宏', accel: 'Ctrl+N', action: () => $('macroNew').click() },
+          ]);
+        };
         container.appendChild(div);
       });
       if (!state.macros.length) container.innerHTML = '<div class="hint" style="padding:10px">还没有宏，点「新建」或去「录制回放」录一个。</div>';
@@ -1007,6 +1047,20 @@
         const label = document.createElement('span'); label.textContent = actionLabel(action);
         div.appendChild(idx); div.appendChild(label);
         div.onclick = () => { state.selectedAction = index; renderActionList(); renderActionAttrs(); };
+        div.oncontextmenu = (event) => {
+          event.preventDefault();
+          state.selectedAction = index;
+          renderActionList(); renderActionAttrs();
+          showContextMenu(event.clientX, event.clientY, [
+            { label: '上移动作', accel: 'Ctrl+↑', action: () => moveAction(-1) },
+            { label: '下移动作', accel: 'Ctrl+↓', action: () => moveAction(1) },
+            '-',
+            { label: '复制动作', action: () => duplicateAction(index) },
+            { label: '删除动作', danger: true, accel: 'Del', action: () => $('actionDelete').click() },
+            '-',
+            { label: '用脚本编辑...', action: () => openScriptDialog() },
+          ]);
+        };
         container.appendChild(div);
       });
       if (!actions.length) container.innerHTML = '<div class="hint" style="padding:10px">还没有动作，点「添加」。</div>';
@@ -1142,6 +1196,15 @@
       state.selectedAction = Math.max(0, state.selectedAction - 1);
       renderActionList(); renderActionAttrs(); schedulePersist();
     });
+    function duplicateAction(index) {
+      if (!state.selectedMacro) return;
+      const actions = state.selectedMacro.macro.Actions;
+      if (index < 0 || index >= actions.length) return;
+      const copy = JSON.parse(JSON.stringify(actions[index]));
+      actions.splice(index + 1, 0, copy);
+      state.selectedAction = index + 1;
+      renderActionList(); renderActionAttrs(); schedulePersist();
+    }
     function moveAction(delta) {
       if (!state.selectedMacro || state.selectedAction < 0) return;
       const actions = state.selectedMacro.macro.Actions;
@@ -1347,6 +1410,100 @@
       setTimeout(poll, 500);
     }
 
+    /* ---------- 右键菜单 ---------- */
+    function hideContextMenu() { $('ctxMenu').classList.remove('show'); }
+    function showContextMenu(x, y, items) {
+      const menu = $('ctxMenu');
+      menu.innerHTML = '';
+      items.forEach((item) => {
+        if (item === '-') {
+          const sep = document.createElement('div');
+          sep.className = 'ctx-sep';
+          menu.appendChild(sep);
+          return;
+        }
+        const element = document.createElement('div');
+        element.className = 'ctx-item' + (item.danger ? ' danger' : '');
+        const label = document.createElement('span');
+        label.textContent = item.label;
+        element.appendChild(label);
+        if (item.accel) {
+          const accel = document.createElement('span');
+          accel.className = 'accel';
+          accel.textContent = item.accel;
+          element.appendChild(accel);
+        }
+        element.addEventListener('click', (event) => {
+          event.stopPropagation();
+          hideContextMenu();
+          item.action();
+        });
+        menu.appendChild(element);
+      });
+      menu.classList.add('show');
+      const rect = menu.getBoundingClientRect();
+      menu.style.left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)) + 'px';
+      menu.style.top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + 'px';
+    }
+    document.addEventListener('click', hideContextMenu);
+    document.addEventListener('contextmenu', (event) => {
+      if (!event.target.closest('.macro-item') && !event.target.closest('.action-item')) hideContextMenu();
+    });
+    window.addEventListener('blur', hideContextMenu);
+    window.addEventListener('resize', hideContextMenu);
+    document.querySelector('main').addEventListener('scroll', hideContextMenu, true);
+
+    /* ---------- 快捷键 ---------- */
+    window.addEventListener('keydown', (event) => {
+      const tag = (event.target.tagName || '').toLowerCase();
+      const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || event.target.isContentEditable;
+      if (event.key === 'Escape') {
+        hideContextMenu();
+        $('actionMenu').classList.remove('show');
+        $('scriptDialog').classList.remove('show');
+        return;
+      }
+      if (event.ctrlKey && !event.shiftKey && !event.altKey) {
+        if (['1', '2', '3', '4'].includes(event.key)) {
+          event.preventDefault();
+          switchTab(['click', 'macro', 'settings', 'record'][Number(event.key) - 1]);
+          return;
+        }
+        const key = event.key.toLowerCase();
+        if (key === 'n') { event.preventDefault(); $('macroNew').click(); return; }
+        if (key === 's') { event.preventDefault(); if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; } saveCurrentMacro(true); return; }
+        if (key === 'enter') { event.preventDefault(); $('macroRun').click(); return; }
+        if (event.key === 'ArrowUp') { event.preventDefault(); moveAction(-1); return; }
+        if (event.key === 'ArrowDown') { event.preventDefault(); moveAction(1); return; }
+        return;
+      }
+      if (typing) return;
+      if (event.key === 'F2' && state.selectedMacro) { event.preventDefault(); $('macroRename').click(); return; }
+      if (event.key === 'Delete') {
+        if (event.shiftKey && state.selectedMacro) { event.preventDefault(); $('macroDelete').click(); return; }
+        if (state.selectedMacro && state.selectedAction >= 0) { event.preventDefault(); $('actionDelete').click(); return; }
+      }
+      if (event.key === ' ' && state.macroRunning) { event.preventDefault(); $('macroRun').click(); return; }
+      if (event.ctrlKey || event.altKey) return;
+      if (event.key === 'ArrowUp' && document.getElementById('page-macro').classList.contains('active')) {
+        event.preventDefault(); selectAdjacentMacro(-1); return;
+      }
+      if (event.key === 'ArrowDown' && document.getElementById('page-macro').classList.contains('active')) {
+        event.preventDefault(); selectAdjacentMacro(1); return;
+      }
+      if (event.key === 'Enter' && document.getElementById('page-macro').classList.contains('active') && state.selectedMacro) {
+        event.preventDefault(); $('macroRun').click(); return;
+      }
+    });
+
+    function selectAdjacentMacro(delta) {
+      if (!state.macros.length) return;
+      const currentName = state.selectedMacro ? state.selectedMacro.macro.Name : null;
+      let index = state.macros.findIndex((item) => item.name === currentName);
+      if (index < 0) index = delta > 0 ? -1 : state.macros.length;
+      index = Math.max(0, Math.min(state.macros.length - 1, index + delta));
+      selectMacro(state.macros[index].name);
+    }
     /* ---------- 自定义下拉框（动画） ---------- */
     function enhanceSelect(select) {
       if (select.dataset.dd) return;
@@ -1439,6 +1596,8 @@
   </script>
 </body>
 </html>
+
+
 
 
 

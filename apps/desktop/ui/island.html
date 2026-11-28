@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
@@ -101,6 +101,23 @@
 
     /* 完成一次点击时闪一下 */
     #pill.flash { animation: flash-glow .35s ease; }
+    .ctx-menu {
+      position: fixed; z-index: 300; min-width: 170px; display: none;
+      background: rgba(28, 28, 28, .97); border: 1px solid rgba(255,255,255,.1);
+      border-radius: 9px; box-shadow: 0 16px 40px rgba(0,0,0,.45); padding: 6px;
+      animation: ctx-in .16s cubic-bezier(.34, 1.4, .64, 1);
+    }
+    .ctx-menu.show { display: block; }
+    @keyframes ctx-in { from { opacity: 0; transform: scale(.94) translateY(-4px); } to { opacity: 1; transform: none; } }
+    .ctx-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 5px;
+      color: #eee; font-size: 13px; cursor: pointer; transition: background .12s ease;
+    }
+    .ctx-item:hover { background: rgba(255,255,255,.1); }
+    .ctx-item.danger { color: #FF6B5E; }
+    .ctx-item .accel { margin-left: auto; color: #888; font-size: 11px; }
+    .ctx-sep { height: 1px; background: rgba(255,255,255,.1); margin: 5px 6px; }
+
     @keyframes flash-glow {
       0% { box-shadow: 0 0 0 0 rgba(19, 161, 14, .55); }
       100% { box-shadow: 0 8px 26px rgba(0, 0, 0, .35); }
@@ -118,6 +135,7 @@
     <span id="sub">F8 连点 · F9 宏 · F12 停止</span>
     <button id="stop" title="紧急停止">■</button>
   </div>
+  <div class="ctx-menu" id="ctxMenu"></div>
   <script>
     const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args || {});
     const pill = document.getElementById('pill');
@@ -149,6 +167,42 @@
       }
     }
 
+    /* ---------- 右键菜单 ---------- */
+    function hideMenu() { document.getElementById('ctxMenu').classList.remove('show'); }
+    function showMenu(x, y, items) {
+      const menu = document.getElementById('ctxMenu');
+      menu.innerHTML = '';
+      items.forEach((item) => {
+        if (item === '-') { const sep = document.createElement('div'); sep.className = 'ctx-sep'; menu.appendChild(sep); return; }
+        const element = document.createElement('div');
+        element.className = 'ctx-item' + (item.danger ? ' danger' : '');
+        const label = document.createElement('span');
+        label.textContent = item.label;
+        element.appendChild(label);
+        if (item.accel) { const accel = document.createElement('span'); accel.className = 'accel'; accel.textContent = item.accel; element.appendChild(accel); }
+        element.addEventListener('click', (event) => { event.stopPropagation(); hideMenu(); item.action(); });
+        menu.appendChild(element);
+      });
+      menu.classList.add('show');
+      const rect = menu.getBoundingClientRect();
+      menu.style.left = Math.max(6, Math.min(x, window.innerWidth - rect.width - 6)) + 'px';
+      menu.style.top = Math.max(6, Math.min(y, window.innerHeight - rect.height - 6)) + 'px';
+    }
+    pill.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      showMenu(event.clientX, event.clientY, [
+        { label: '显示主窗口', action: () => invoke('focus_main_window').catch(() => {}) },
+        { label: '紧急停止', action: async () => { try { await invoke('stop_click'); } catch (e) {} try { await invoke('stop_macro'); } catch (e) {} try { await invoke('stop_recording'); } catch (e) {} } },
+        '-',
+        { label: '隐藏灵动岛', action: () => invoke('hide_island').catch(() => {}) },
+        { label: '退出轻点', danger: true, action: () => invoke('quit_app').catch(() => {}) },
+      ]);
+    });
+    document.addEventListener('click', hideMenu);
+    document.addEventListener('contextmenu', (event) => { if (!pill.contains(event.target)) hideMenu(); });
+    window.addEventListener('blur', hideMenu);
+    window.addEventListener('keydown', (event) => { if (event.key === 'Escape') hideMenu(); });
     async function poll() {
       try {
         const click = await invoke('click_status');
@@ -196,3 +250,4 @@
   </script>
 </body>
 </html>
+

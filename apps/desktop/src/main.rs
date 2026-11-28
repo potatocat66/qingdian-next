@@ -962,6 +962,38 @@ fn focus_main_window(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
+fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
+fn hide_island(app: tauri::AppHandle) {
+    let mut settings = load_settings_from_disk();
+    settings.island_enabled = false;
+    let directory = data_dir();
+    let _ = std::fs::create_dir_all(&directory);
+    if let Ok(text) = serde_json::to_string_pretty(&settings) {
+        let _ = std::fs::write(settings_path(), text);
+    }
+    if let Some(window) = app.get_webview_window("island") {
+        let _ = window.hide();
+    }
+}
+
+#[tauri::command]
+fn show_island(app: tauri::AppHandle) -> Result<(), String> {
+    let mut settings = load_settings_from_disk();
+    settings.island_enabled = true;
+    let directory = data_dir();
+    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    if let Ok(text) = serde_json::to_string_pretty(&settings) {
+        let _ = std::fs::write(settings_path(), text);
+    }
+    create_island(&app)?;
+    Ok(())
+}
+
+#[tauri::command]
 fn load_settings() -> serde_json::Value {
     match serde_json::to_value(load_settings_from_disk()) {
         Ok(value) => value,
@@ -1106,6 +1138,9 @@ fn main() {
             macro_status,
             set_island,
             focus_main_window,
+            quit_app,
+            hide_island,
+            show_island,
             duplicate_macro,
             rename_macro,
             save_script_to_macro,
@@ -1277,6 +1312,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
