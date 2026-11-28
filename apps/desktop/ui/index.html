@@ -507,10 +507,7 @@
               </div>
             </div>
 
-            <div style="display:flex; gap:10px;">
-              <button class="primary" id="macroSave">保存宏</button>
-              <span class="hint" id="saveHint"></span>
-            </div>
+            <div class="hint" id="saveHint" style="margin-top:8px">修改会自动保存</div>
           </div>
         </div>
       </section>
@@ -929,6 +926,7 @@
 
     async function selectMacro(name) {
       try {
+        if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; await saveCurrentMacro(true); }
         const result = await invoke('load_macro_for_edit', { name });
         state.macroPath = result.path;
         state.selectedMacro = { path: result.path, macro: result.macro };
@@ -1070,7 +1068,7 @@
         return;
       }
       const action = actions[index];
-      const update = (key, value) => { action[key] = value; renderActionList(); };
+      const update = (key, value) => { action[key] = value; renderActionList(); schedulePersist(); };
       const rows = [];
       rows.push(attrField('类型', selectInput(ACTION_TYPES.map((t) => [t, t]), action.Type, (value) => {
         const replacement = actionDefault(value);
@@ -1141,7 +1139,7 @@
       if (!state.selectedMacro || state.selectedAction < 0) return;
       state.selectedMacro.macro.Actions.splice(state.selectedAction, 1);
       state.selectedAction = Math.max(0, state.selectedAction - 1);
-      renderActionList(); renderActionAttrs();
+      renderActionList(); renderActionAttrs(); schedulePersist();
     });
     function moveAction(delta) {
       if (!state.selectedMacro || state.selectedAction < 0) return;
@@ -1152,7 +1150,7 @@
       actions[state.selectedAction] = actions[target];
       actions[target] = tmp;
       state.selectedAction = target;
-      renderActionList();
+      renderActionList(); schedulePersist();
     }
     $('actionUp').addEventListener('click', () => moveAction(-1));
     $('actionDown').addEventListener('click', () => moveAction(1));
@@ -1440,6 +1438,7 @@
   </script>
 </body>
 </html>
+
 
 
 
