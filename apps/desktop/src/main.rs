@@ -86,7 +86,7 @@ impl Default for AppSettings {
             record_mouse_move: false,
             simplify_recording: true,
             last_macro_name: String::new(),
-            minimize_to_tray: true,
+            minimize_to_tray: false,
             beep_kind: 64,
             island_enabled: true,
         }
@@ -989,6 +989,24 @@ fn save_settings(
             }
         }
     }
+    // 旧版逻辑：连点页参数会保存到当前选中的宏
+    if !settings.last_macro_name.trim().is_empty() {
+        if let Ok((macro_path, mut macro_info)) = find_macro_file(&settings.last_macro_name) {
+            let mode = match settings.mode.to_ascii_lowercase().as_str() {
+                "double" => "Double",
+                "hold" => "Hold",
+                "alternate" => "Alternate",
+                "burst" => "Burst",
+                _ => "Single",
+            };
+            macro_info.click_mode = mode.to_string();
+            macro_info.click_interval_ms = settings.interval_ms as i32;
+            macro_info.click_jitter_ms = settings.jitter_ms as i32;
+            macro_info.click_jitter_px = settings.jitter_px;
+            let _ = qingdian_core::save_file(&macro_path, &macro_info);
+        }
+    }
+
     #[cfg(not(windows))]
     let _ = state;
 
@@ -1253,6 +1271,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 

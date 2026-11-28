@@ -180,6 +180,30 @@
     }
     .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
     .dialog-error { color: #C42B1C; font-size: 12px; margin-top: 8px; white-space: pre-wrap; }
+
+    /* Fluent 风格过渡与动效 */
+    button, .chip, input, select, .macro-item, .action-item {
+      transition: background .18s ease, border-color .18s ease, color .18s ease,
+                  transform .12s ease, box-shadow .2s ease;
+    }
+    button:active { transform: scale(.97); }
+    .card { transition: box-shadow .25s ease, border-color .25s ease; }
+    .card:hover { box-shadow: 0 3px 14px rgba(0,0,0,.06); }
+    .page.active { animation: page-in .22s cubic-bezier(.34, 1.3, .64, 1); }
+    @keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .tab.active::after { transition: left .2s ease, right .2s ease; }
+    .actions-menu {
+      position: absolute; top: 34px; right: 0; z-index: 40; min-width: 150px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: 6px; display: none;
+    }
+    .actions-menu.show { display: block; animation: menu-in .16s ease; }
+    @keyframes menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+    .actions-menu button {
+      display: block; width: 100%; text-align: left; border: 0; background: transparent;
+      padding: 7px 10px; border-radius: 5px; cursor: pointer;
+    }
+    .actions-menu button:hover { background: var(--hover); }
   </style>
 </head>
 <body>
@@ -407,7 +431,22 @@
             <div class="card">
               <div class="actions-head">
                 <div class="card-title grow">动作</div>
-                <button id="actionAdd">添加</button>
+                <div style="position:relative">
+                  <button id="actionAdd">添加</button>
+                  <div class="actions-menu" id="actionMenu">
+                    <button data-type="MouseClick">点击</button>
+                    <button data-type="Wait">等待</button>
+                    <button data-type="KeyPress">按键</button>
+                    <button data-type="MouseScroll">滚轮</button>
+                    <button data-type="FindColor">找色</button>
+                    <button data-type="FindImage">找图</button>
+                    <button data-type="Log">日志</button>
+                    <button data-type="SetVariable">变量</button>
+                    <button data-type="If">如果</button>
+                    <button data-type="While">循环（当）</button>
+                    <button data-type="Loop">循环次数</button>
+                  </div>
+                </div>
                 <button id="actionScript">脚本...</button>
                 <button id="actionDelete">删除</button>
                 <button id="actionUp">上移</button>
@@ -850,6 +889,12 @@
         state.selectedMacro = { path: result.path, macro: result.macro };
         state.selectedAction = (result.macro.Actions && result.macro.Actions.length) ? 0 : -1;
         if (state.settings) { state.settings.lastMacroName = result.macro.Name; }
+        const macroConfig = result.macro;
+        if (macroConfig.ClickIntervalMs) $('interval').value = macroConfig.ClickIntervalMs;
+        if (macroConfig.ClickMode) $('mode').value = String(macroConfig.ClickMode).toLowerCase();
+        if (macroConfig.ClickJitterMs !== undefined) $('jitterMs').value = macroConfig.ClickJitterMs;
+        if (macroConfig.ClickJitterPx !== undefined) $('jitterPx').value = macroConfig.ClickJitterPx;
+        updateSummary();
         invoke('save_settings', { settings: collectSettings() }).catch(() => {});
         renderMacroDetail();
         renderMacroList();
@@ -1025,12 +1070,27 @@
       rows.forEach((pair) => { grid.appendChild(pair[0]); grid.appendChild(pair[1]); });
     }
 
-    $('actionAdd').addEventListener('click', () => {
+    $('actionAdd').addEventListener('click', (event) => {
+      event.stopPropagation();
       if (!state.selectedMacro) return;
-      state.selectedMacro.macro.Actions = state.selectedMacro.macro.Actions || [];
-      state.selectedMacro.macro.Actions.push(actionDefault('MouseClick'));
-      state.selectedAction = state.selectedMacro.macro.Actions.length - 1;
-      renderActionList(); renderActionAttrs();
+      $('actionMenu').classList.toggle('show');
+    });
+    document.addEventListener('click', (event) => {
+      const menu = $('actionMenu');
+      if (!menu.classList.contains('show')) return;
+      if (menu.contains(event.target)) return;
+      if (event.target.closest('#actionAdd')) return;
+      menu.classList.remove('show');
+    });
+    document.querySelectorAll('#actionMenu button').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (!state.selectedMacro) return;
+        state.selectedMacro.macro.Actions = state.selectedMacro.macro.Actions || [];
+        state.selectedMacro.macro.Actions.push(actionDefault(button.dataset.type));
+        state.selectedAction = state.selectedMacro.macro.Actions.length - 1;
+        $('actionMenu').classList.remove('show');
+        renderActionList(); renderActionAttrs();
+      });
     });
     $('actionDelete').addEventListener('click', () => {
       if (!state.selectedMacro || state.selectedAction < 0) return;
@@ -1257,6 +1317,7 @@
   </script>
 </body>
 </html>
+
 
 
 
