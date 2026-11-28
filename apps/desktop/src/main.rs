@@ -110,11 +110,28 @@ fn settings_path() -> PathBuf {
     data_dir().join("settings.json")
 }
 
+fn normalize_hotkeys(settings: &mut AppSettings) {
+    // 旧版 EnsureUniqueHotkeys：三个热键不允许相同，冲突回落 F9/F10/F12
+    if settings.hotkey_click == settings.hotkey_macro {
+        settings.hotkey_macro = 0x78;
+        if settings.hotkey_macro == settings.hotkey_click {
+            settings.hotkey_macro = 0x79;
+        }
+    }
+    if settings.hotkey_emergency == settings.hotkey_click
+        || settings.hotkey_emergency == settings.hotkey_macro
+    {
+        settings.hotkey_emergency = 0x7B;
+    }
+}
+
 fn load_settings_from_disk() -> AppSettings {
-    std::fs::read_to_string(settings_path())
+    let mut settings = std::fs::read_to_string(settings_path())
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    normalize_hotkeys(&mut settings);
+    settings
 }
 
 #[cfg(windows)]
@@ -1035,8 +1052,9 @@ fn load_settings() -> serde_json::Value {
 #[tauri::command]
 fn save_settings(
     state: tauri::State<'_, AppState>,
-    settings: AppSettings,
+    mut settings: AppSettings,
 ) -> Result<(), String> {
+    normalize_hotkeys(&mut settings);
     let previous = load_settings_from_disk();
     let directory = data_dir();
     std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
@@ -1345,6 +1363,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 

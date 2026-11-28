@@ -275,6 +275,14 @@
     .dd-option.selected { color: var(--accent); font-weight: 600; }
     .dd-option.selected::after { content: "✓"; margin-left: auto; font-size: 12px; }
 
+    .hotkey-button {
+      min-width: 120px; padding: 8px 16px; font-size: 13.5px; font-family: inherit;
+      color: var(--text); background: var(--hover); border: 1px solid var(--border);
+      border-radius: 5px; cursor: pointer;
+      transition: border-color .18s ease, background .18s ease, transform .12s ease, box-shadow .2s ease;
+    }
+    .hotkey-button:hover { border-color: var(--accent); color: var(--accent); }
+    .hotkey-button:active { transform: scale(.97); }
     .chip.binding {
       background: var(--accent); color: #fff; border-color: var(--accent);
       animation: bind-pulse 1s ease-in-out infinite;
@@ -293,7 +301,7 @@
         <div class="logo">◤</div>
         <div class="titles">
           <h1>轻点</h1>
-          <div class="subtitle">轻量自动化 · Rust + Tauri 2 · 后台常驻 · v0.1 anim4</div>
+          <div class="subtitle">轻量自动化 · Rust + Tauri 2 · 后台常驻 · v0.1 anim5</div>
         </div>
         <div class="hotkeys">
           <span><b id="hkClick">F8</b>连点</span>
@@ -562,22 +570,22 @@
           <div class="card-row">
             <div class="grow"><div class="card-title">连点开关</div><div class="card-desc">按下后开始或停止连点</div></div>
             <div style="display:flex; gap:8px; align-items:center;">
-              <input type="text" id="hotkeyClick" value="F8" readonly style="width:110px; cursor:default;" />
-              <button class="chip" data-bind-target="hotkeyClick">绑定</button>
+              <input type="hidden" id="hotkeyClick" value="F8" />
+              <button class="hotkey-button" id="hotkeyClickBtn" data-which="0">F8</button>
             </div>
           </div>
           <div class="card-row">
             <div class="grow"><div class="card-title">宏开关</div><div class="card-desc">按下后开始或停止当前选中的宏 / 录制</div></div>
             <div style="display:flex; gap:8px; align-items:center;">
-              <input type="text" id="hotkeyMacro" value="F9" readonly style="width:110px; cursor:default;" />
-              <button class="chip" data-bind-target="hotkeyMacro">绑定</button>
+              <input type="hidden" id="hotkeyMacro" value="F9" />
+              <button class="hotkey-button" id="hotkeyMacroBtn" data-which="1">F9</button>
             </div>
           </div>
           <div class="card-row">
             <div class="grow"><div class="card-title">紧急停止</div><div class="card-desc">立即停止连点和宏，不需要鼠标</div></div>
             <div style="display:flex; gap:8px; align-items:center;">
-              <input type="text" id="hotkeyEmergency" value="F12" readonly style="width:110px; cursor:default;" />
-              <button class="chip" data-bind-target="hotkeyEmergency">绑定</button>
+              <input type="hidden" id="hotkeyEmergency" value="F12" />
+              <button class="hotkey-button" id="hotkeyEmergencyBtn" data-which="2">F12</button>
             </div>
           </div>
         </div>
@@ -710,6 +718,14 @@
     </div>
   </div>
 
+  <div class="dialog-mask" id="bindDialog">
+    <div class="dialog" style="width:380px">
+      <h3 id="bindTitle">连点开关</h3>
+      <div id="bindHint" style="font-size:16px;margin:12px 0 18px;">请按下要绑定的键…（Esc 取消）</div>
+      <div class="dialog-actions"><button id="bindCancel">取消</button></div>
+    </div>
+  </div>
+
   <div class="ctx-menu" id="ctxMenu"></div>
 
   <script>
@@ -798,6 +814,8 @@
       $('simplifyRecording').checked = s.simplifyRecording !== false;
       applyAccent($('accentColor').value);
       applyTheme($('theme').value);
+      for (const which of [0, 1, 2]) pendingHotkeys[which] = null;
+      updateHotkeyButtons();
       updateSummary();
       renderSwatches();
     }
@@ -902,7 +920,18 @@
         updateSummary();
         saveSettings(true);
       }));
-    $('saveSettingsBtn').addEventListener('click', () => saveSettings(false));
+    $('saveSettingsBtn').addEventListener('click', async () => {
+      for (const which of [0, 1, 2]) {
+        if (pendingHotkeys[which] !== null) {
+          $(hotkeyInputs[which]).value = vkToLabel(pendingHotkeys[which]);
+          pendingHotkeys[which] = null;
+        }
+      }
+      await saveSettings(false);
+      await invoke('resume_hotkeys').catch(() => {});
+      updateHotkeyButtons();
+      $('settingsHint').textContent = '设置已保存 ' + new Date().toLocaleTimeString();
+    });
     $('importLegacy').addEventListener('click', async () => {
       $('legacyOutput').textContent = '正在导入…';
       try {
@@ -1476,59 +1505,117 @@
     window.addEventListener('resize', hideContextMenu);
     document.querySelector('main').addEventListener('scroll', hideContextMenu, true);
 
-    /* ---------- 按键绑定 ---------- */
-    let binding = null;
+    /* ---------- 按键绑定（对齐旧版：按钮→弹窗捕获→冲突检测→待保存→保存设置生效） ---------- */
+    const VK_NAMES = {
+      0x08: 'Backspace', 0x09: 'Tab', 0x0D: 'Enter', 0x13: 'Pause', 0x14: 'CapsLock',
+      0x1B: 'Esc', 0x20: 'Space', 0x21: 'PageUp', 0x22: 'PageDown', 0x23: 'End',
+      0x24: 'Home', 0x25: '←', 0x26: '↑', 0x27: '→', 0x28: '↓', 0x2C: 'PrintScreen',
+      0x2D: 'Insert', 0x2E: 'Delete', 0x5B: '左Win', 0x5C: '右Win', 0x5D: '菜单键',
+      0x90: 'NumLock', 0x91: 'ScrollLock', 0x6A: '小键盘*', 0x6B: '小键盘+',
+      0x6D: '小键盘-', 0x6E: '小键盘.', 0x6F: '小键盘/', 0xA0: '左Shift', 0xA1: '右Shift',
+      0xA2: '左Ctrl', 0xA3: '右Ctrl', 0xA4: '左Alt', 0xA5: '右Alt',
+    };
+    const NAME_VKS = Object.fromEntries(Object.entries(VK_NAMES).map((pair) => [pair[1], Number(pair[0])]));
+    const BROWSER_KEYS = {
+      Escape: 0x1B, Enter: 0x0D, Tab: 0x09, Backspace: 0x08, Delete: 0x2E, Insert: 0x2D,
+      Home: 0x24, End: 0x23, PageUp: 0x21, PageDown: 0x22,
+      ArrowLeft: 0x25, ArrowUp: 0x26, ArrowRight: 0x27, ArrowDown: 0x28,
+      ' ': 0x20, Pause: 0x13, CapsLock: 0x14, NumLock: 0x90, ScrollLock: 0x91, PrintScreen: 0x2C,
+    };
+    const hotkeyInputs = { 0: 'hotkeyClick', 1: 'hotkeyMacro', 2: 'hotkeyEmergency' };
+    const hotkeyButtons = { 0: 'hotkeyClickBtn', 1: 'hotkeyMacroBtn', 2: 'hotkeyEmergencyBtn' };
+    const hotkeyTitles = { 0: '连点开关', 1: '宏开关', 2: '紧急停止' };
+    const pendingHotkeys = { 0: null, 1: null, 2: null };
+    let capturing = false;
+    let captureWhich = 0;
+
+    function vkToLabel(vk) {
+      if (vk >= 0x70 && vk <= 0x87) return 'F' + (vk - 0x6F);
+      if (vk >= 0x41 && vk <= 0x5A) return String.fromCharCode(vk);
+      if (vk >= 0x30 && vk <= 0x39) return String.fromCharCode(vk);
+      return VK_NAMES[vk] || ('0x' + Number(vk).toString(16).toUpperCase());
+    }
+    function labelToVk(text) {
+      const value = (text || '').trim();
+      if (!value) return 0;
+      if (NAME_VKS[value] !== undefined) return NAME_VKS[value];
+      const f = value.toUpperCase().match(/^F(\d{1,2})$/);
+      if (f) return 0x6F + Number(f[1]);
+      if (value.length === 1) {
+        const upper = value.toUpperCase();
+        if (/[A-Z0-9]/.test(upper)) return upper.charCodeAt(0);
+      }
+      if (value.startsWith('0x') || value.startsWith('0X')) return parseInt(value.slice(2), 16) || 0;
+      return parseInt(value, 10) || 0;
+    }
     function eventKeyToVk(key) {
-      if (/^F([1-9]|1[0-9]|2[0-4])$/.test(key)) return 0x6F + Number(key.slice(1));
+      if (BROWSER_KEYS[key] !== undefined) return BROWSER_KEYS[key];
+      const f = key.match(/^F([1-9]|1[0-9]|2[0-4])$/);
+      if (f) return 0x6F + Number(f[1]);
       if (key.length === 1) {
         const upper = key.toUpperCase();
         if (/[A-Z0-9]/.test(upper)) return upper.charCodeAt(0);
       }
       return null;
     }
-    async function startBinding(inputId, button) {
-      if (binding) return;
-      binding = { inputId, button, previous: $(inputId).value };
-      button.textContent = '请按键…';
-      button.classList.add('binding');
+    function updateHotkeyButtons() {
+      for (const which of [0, 1, 2]) {
+        const vk = pendingHotkeys[which] !== null ? pendingHotkeys[which] : labelToVk($(hotkeyInputs[which]).value);
+        $(hotkeyButtons[which]).textContent = vkToLabel(vk);
+      }
+      $('hkClick').textContent = $(hotkeyButtons[0]).textContent;
+      $('hkMacro').textContent = $(hotkeyButtons[1]).textContent;
+      $('hkEmergency').textContent = $(hotkeyButtons[2]).textContent;
+    }
+    function effectiveHotkeys() {
+      return [0, 1, 2].map((which) => pendingHotkeys[which] !== null ? pendingHotkeys[which] : labelToVk($(hotkeyInputs[which]).value));
+    }
+    async function openBind(which) {
+      if (capturing) return;
+      capturing = true;
+      captureWhich = which;
+      $('bindTitle').textContent = hotkeyTitles[which];
+      $('bindHint').textContent = '请按下要绑定的键…（Esc 取消）';
+      $('bindDialog').classList.add('show');
       await invoke('suspend_hotkeys').catch(() => {});
-      $('settingsHint').textContent = '按下要绑定的按键（F1-F24 / 字母 / 数字），Esc 取消';
-      window.addEventListener('keydown', onBindKey, true);
+      window.addEventListener('keydown', onCaptureKey, true);
     }
-    function stopBinding(restore) {
-      window.removeEventListener('keydown', onBindKey, true);
-      if (!binding) return;
-      const { button, inputId, previous } = binding;
-      button.classList.remove('binding');
-      button.textContent = '绑定';
-      if (restore) $(inputId).value = previous;
-      binding = null;
+    function closeBind(cancel) {
+      capturing = false;
+      $('bindDialog').classList.remove('show');
+      window.removeEventListener('keydown', onCaptureKey, true);
+      invoke('resume_hotkeys').catch(() => {});
+      if (cancel) $('settingsHint').textContent = '已取消绑定';
     }
-    function onBindKey(event) {
-      if (!binding) return;
+    function onCaptureKey(event) {
+      if (!capturing) return;
       event.preventDefault();
       event.stopPropagation();
-      if (event.key === 'Escape') {
-        stopBinding(true);
-        invoke('resume_hotkeys').catch(() => {});
-        $('settingsHint').textContent = '已取消绑定';
-        return;
-      }
-      if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(event.key)) return;
+      if (event.key === 'Escape') { closeBind(true); return; }
+      if (['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
       const vk = eventKeyToVk(event.key);
-      if (vk === null) {
-        $('settingsHint').textContent = '该键不支持，请按 F1-F24 / 字母 / 数字（Esc 取消）';
+      if (vk===null) {
+        $('bindHint').textContent = '不支持该按键，请换一个（Esc 取消）';
         return;
       }
-      $(binding.inputId).value = vkToLabel(vk);
-      stopBinding(false);
-      saveSettings(true);
-      invoke('resume_hotkeys').catch(() => {});
-      $('settingsHint').textContent = '已绑定 ' + vkToLabel(vk) + '（立即生效）';
+      const name = vkToLabel(vk);
+      const others = effectiveHotkeys();
+      const conflict = [0, 1, 2].some((which) => which !== captureWhich && others[which] === vk);
+      if (conflict) {
+        $('bindHint').textContent = name + ' 已被其它功能占用';
+        $('settingsHint').textContent = name + ' 已被其它功能占用';
+        window.setTimeout(() => closeBind(false), 650);
+        return;
+      }
+      $('bindHint').textContent = '已捕获：' + name;
+      pendingHotkeys[captureWhich] = vk;
+      updateHotkeyButtons();
+      $('settingsHint').textContent = hotkeyTitles[captureWhich] + ' 已选择 ' + name + '，点「保存设置」生效';
+      window.setTimeout(() => closeBind(false), 220);
     }
-    document.querySelectorAll('[data-bind-target]').forEach((button) => {
-      button.addEventListener('click', () => startBinding(button.dataset.bindTarget, button));
-    });
+    [0, 1, 2].forEach((which) => $(hotkeyButtons[which]).addEventListener('click', () => openBind(which)));
+    $('bindCancel').addEventListener('click', () => closeBind(true));
+    $('bindDialog').addEventListener('click', (event) => { if (event.target === $('bindDialog')) closeBind(true); });
     /* ---------- 快捷键 ---------- */
     window.addEventListener('keydown', (event) => {
       if (binding) return;
@@ -1674,6 +1761,7 @@
   </script>
 </body>
 </html>
+
 
 
 
