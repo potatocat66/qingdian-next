@@ -39,6 +39,17 @@ cargo build -p qingdian-desktop
 | CI（Windows/Linux/Android 构建） | 工作流已写好，待仓库远程与批准后启用 |
 | 打包 | NSIS/deb/AppImage 配置 + 打包脚本 |
 
+## 命令行工具验证（2026-11-28）
+
+```
+qingdian-cli findimage 合成图 20x20红块 0.99  → 中心 (70,50)，相似度 1.0000
+qingdian-cli findcolor #FF0000                → (60,40)
+qingdian-cli validate（BOM 脚本）             → 语法正确，2 个动作
+qingdian-cli legacy D:\Apps\winui-clicker\Data → 设置/宏解析成功
+```
+
+- 同时修复真实 bug：脚本文件带 UTF-8 BOM 时首行命令被误认（Windows 记事本/PowerShell 默认写 BOM）
+
 ## 真实连点验证（2026-11-28）
 
 - `cargo test -p qingdian-platform clicker_real_input -- --ignored`：通过
@@ -78,6 +89,7 @@ cargo build -p qingdian-desktop
 2. 允许后创建新仓库并启用 CI（三平台构建 + 模拟器/真机测试）
 3. 继续补齐 Wayland portal、Android JNI 找图、Linux 打包实测
 4. 全部通过后再讨论发布（发布前不推送、不打 tag、不建 Release）
+
 
 
 

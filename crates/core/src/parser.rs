@@ -1,4 +1,4 @@
-//! 文字脚本 DSL：解析成动作序列，或把动作导出成脚本。
+﻿//! 文字脚本 DSL：解析成动作序列，或把动作导出成脚本。
 //!
 //! 关键字中英双语；块用 `end` 结束；支持注释 `#` 与 `//`。
 
@@ -36,6 +36,8 @@ enum BlockEnd {
 
 /// 解析脚本；错误带行号。
 pub fn parse(text: &str) -> ParseResult {
+    // 兼容带 BOM 的脚本文件（Windows 记事本/PowerShell 默认会写 BOM）
+    let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
     let mut result = ParseResult::default();
     if text.chars().count() > MAX_SCRIPT_CHARS {
         result
@@ -927,6 +929,13 @@ mod tests {
     }
 
     #[test]
+    fn bom_is_ignored() {
+        let result = parse("\u{FEFF}wait 0.1\nlog 1");
+        assert!(result.ok(), "{:?}", result.errors);
+        assert_eq!(result.actions.len(), 2);
+    }
+
+    #[test]
     fn key_combos() {
         assert_eq!(parse_key_combo("f8"), Some((0x77, 0)));
         assert_eq!(parse_key_combo("ctrl+a"), Some((0x41, 2)));
@@ -935,4 +944,5 @@ mod tests {
         assert_eq!(parse_key_combo("ctrl+nosuch"), None);
     }
 }
+
 

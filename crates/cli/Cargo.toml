@@ -1,0 +1,9 @@
+﻿[package]
+name = "qingdian-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+qingdian-core = { path = "../core" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
