@@ -9,3 +9,8 @@ apps/desktop/gen
 apps/desktop/target
 apps/desktop/gen/
 apps/desktop/target/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
