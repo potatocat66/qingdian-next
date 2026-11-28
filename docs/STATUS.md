@@ -80,6 +80,7 @@ qingdian-cli legacy D:\Apps\winui-clicker\Data → 设置/宏解析成功
 
 - `README.md`：项目说明、平台矩阵、构建方式
 - `CHANGELOG.md`：重写版功能清单（0.1.0 未发布）
+- `docs/TRY-IT.md`：**试用指南**（运行位置、5 分钟验证清单、常见问题、反馈方式）
 - `docs/PLATFORM.md`：能力矩阵与降级策略
 - `docs/RELEASE-CHECKLIST.md`：发布前核对（含不发布条款）
 - `docs/ANDROID-JNI.md`：Android 复用 Rust 核心的设计
@@ -90,6 +91,7 @@ qingdian-cli legacy D:\Apps\winui-clicker\Data → 设置/宏解析成功
 2. 允许后创建新仓库并启用 CI（三平台构建 + 模拟器/真机测试）
 3. 继续补齐 Wayland portal、Android JNI 找图、Linux 打包实测
 4. 全部通过后再讨论发布（发布前不推送、不打 tag、不建 Release）
+
 
 
 
