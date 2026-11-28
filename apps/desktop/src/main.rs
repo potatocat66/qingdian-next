@@ -384,6 +384,16 @@ fn stop_recording_impl(state: &AppState) -> Result<serde_json::Value, String> {
     let path = qingdian_core::suggest_path(&data_dir(), &macro_info.name);
     qingdian_core::save_file(&path, &macro_info).map_err(|error| error.to_string())?;
 
+    // 录制后自动回放（设置开启时，后台线程执行）
+    if load_settings_from_disk().auto_replay_after_recording && !macro_info.actions.is_empty() {
+        let replay_actions = macro_info.actions.clone();
+        thread::spawn(move || {
+            let mut host = qingdian_platform::runner::WindowsHost::default();
+            let outcome = qingdian_core::interpreter::run(&replay_actions, &mut host);
+            eprintln!("录制回放结束：{:?}", outcome);
+        });
+    }
+
     Ok(serde_json::json!({
         "name": macro_info.name,
         "actions": macro_info.actions.len(),
@@ -876,6 +886,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
