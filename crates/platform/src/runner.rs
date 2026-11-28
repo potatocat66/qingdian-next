@@ -259,7 +259,7 @@ mod tests {
 
     #[test]
     fn variables_from_platform() {
-        let mut host = WindowsHost::default();
+        let host = WindowsHost::default();
         use qingdian_core::interpreter::ScriptHost;
         let width = host.get_variable("screen_w").unwrap();
         assert!(width.as_number() > 0.0);
@@ -285,5 +285,6 @@ mod tests {
         assert_eq!(run(&parsed.actions, &mut host), Outcome::Completed);
     }
 }
+
 
 
