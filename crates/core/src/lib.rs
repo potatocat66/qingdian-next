@@ -5,6 +5,7 @@
 
 pub mod expression;
 pub mod functions;
+pub mod image;
 pub mod interpreter;
 pub mod model;
 pub mod parser;

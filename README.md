@@ -30,6 +30,7 @@ docs/             架构与迁移说明
 
 - M0 骨架完成：`cargo check --workspace` / `cargo test --workspace` 通过（GNU 工具链验证）
 - M1 文字脚本 DSL 已移植：中英文关键字、行号报错、块嵌套校验、export 往返（含 findcolor/findimage）
+- M2 找图算法移植完成：8 倍金字塔粗筛 + ±16px 局部精修 + 多尺度 1.0/0.95/1.05（5 项测试）
 - M2 Windows 平台层完成：SendInput 注入（扫描码）、光标/屏幕、GDI 截图、找色算法（4 项测试）
 - M1 脚本引擎已移植：表达式解析/求值、if/elif/else、while/for/loop、break/continue、内置函数；**23 项 Rust 单测通过、0 警告**
 - 工具链说明见 `docs/TOOLCHAIN.md`；本地环境脚本 `scripts/dev-env.ps1`
@@ -47,6 +48,7 @@ docs/             架构与迁移说明
 
 旧版 qingdian（WinUI）继续作为已发布版本存在；
 新版完成并经用户确认前，不创建 tag、不创建 Release、不推送发布说明。
+
 
 
 
