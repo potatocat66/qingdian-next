@@ -52,6 +52,7 @@ impl Capabilities {
 }
 
 pub use clicker::{ClickConfig, ClickEngine, ClickMode, ClickPosition, ClickSnapshot};
+pub use session::{current_os, detect_from, detect_session};
 
 pub trait InputBackend: Send {
     fn click(&self, x: i32, y: i32, button: qingdian_core::MouseButton) -> Result<(), String>;
@@ -69,6 +70,7 @@ pub trait ScreenBackend {
 }
 
 pub mod clicker;
+pub mod session;
 
 #[cfg(windows)]
 pub mod hotkey;
@@ -81,6 +83,7 @@ pub trait HotkeyBackend {
     fn register(&mut self, id: u32, key: u32) -> Result<(), String>;
     fn unregister(&mut self, id: u32);
 }
+
 
 
 

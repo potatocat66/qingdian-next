@@ -1,4 +1,4 @@
-﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -6,6 +6,9 @@ use std::thread;
 use std::time::Duration;
 
 use qingdian_core::MouseButton;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton as TrayMouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{Manager, WindowEvent};
 use qingdian_platform::{ClickConfig, ClickEngine, ClickMode, ClickPosition};
 
 #[cfg(windows)]
@@ -299,8 +302,19 @@ fn run_macro_cmd(name: String) -> serde_json::Value {
     }
 }
 
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main(app);
+        }))
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             ping,
@@ -315,11 +329,15 @@ fn main() {
             list_macros,
             run_macro_cmd
         ])
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .setup(|app| {
             #[cfg(windows)]
             {
-                use tauri::Manager;
-
                 let state = app.state::<AppState>();
                 let mut manager = HotkeyManager::new().map_err(|error| {
                     Box::<dyn std::error::Error>::from(error)
@@ -359,10 +377,56 @@ fn main() {
                     }
                 });
             }
+
+            // 托盘：显示 / 开始连点 / 停止 / 退出
+            let show_item = MenuItem::with_id(app, "show", "显示主窗口", true, None::<&str>)?;
+            let start_item = MenuItem::with_id(app, "start", "开始/停止连点", true, None::<&str>)?;
+            let stop_item = MenuItem::with_id(app, "stop", "停止", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_item, &start_item, &stop_item, &quit_item])?;
+
+            let tray = TrayIconBuilder::with_id("main")
+                .icon(tauri::image::Image::from_bytes(include_bytes!("../assets/icon.ico"))?)
+                .tooltip("轻点")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => show_main(app),
+                    "start" => {
+                        let state = app.state::<AppState>();
+                        if is_running(&state) {
+                            stop_click_impl(&state);
+                        } else {
+                            let config = state.config.lock().map(|config| *config).unwrap_or_default();
+                            let _ = start_click_impl(&state, config);
+                        }
+                    }
+                    "stop" => {
+                        let state = app.state::<AppState>();
+                        stop_click_impl(&state);
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: TrayMouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_main(tray.app_handle());
+                    }
+                })
+                .build(app)?;
+            // 托盘需要长期存活
+            std::mem::forget(tray);
+
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
