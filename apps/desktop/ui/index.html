@@ -1,216 +1,531 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>轻点</title>
   <style>
-    :root { color-scheme: light dark; }
+    :root {
+      --accent: #0F6CBD;
+      --bg: #F3F3F3;
+      --card: #FFFFFF;
+      --border: #E5E5E5;
+      --text: #1A1A1A;
+      --muted: #666666;
+      --hover: #F0F0F0;
+    }
+    body.dark {
+      --bg: #202020;
+      --card: #2B2B2B;
+      --border: #3A3A3A;
+      --text: #F0F0F0;
+      --muted: #A0A0A0;
+      --hover: #383838;
+    }
     * { box-sizing: border-box; }
+    html, body { height: 100%; }
     body {
-      margin: 0; font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei", sans-serif;
-      background: #f5f5f5; color: #1a1a1a; font-size: 14px;
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-size: 14px; -webkit-font-smoothing: antialiased;
     }
-    .page { max-width: 860px; margin: 0 auto; padding: 24px 28px 40px; }
-    header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .app { display: flex; flex-direction: column; height: 100vh; }
+
+    /* 顶部标题区 */
+    header {
+      background: linear-gradient(180deg, #F7F9FB, #EEF2F6);
+      padding: 18px 28px 10px;
+    }
+    body.dark header { background: linear-gradient(180deg, #262626, #232323); }
+    .title-row { display: flex; align-items: center; gap: 14px; }
     .logo {
-      width: 38px; height: 38px; border-radius: 10px;
+      width: 48px; height: 48px; border-radius: 12px;
       background: linear-gradient(135deg, #3d9bf0, #0b57a8);
-      display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 24px; flex: none;
     }
-    h1 { font-size: 24px; margin: 0; font-weight: 600; }
-    .sub { color: #666; font-size: 12px; margin-top: 2px; }
+    .titles h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: .5px; }
+    .subtitle { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+    .hotkeys { display: flex; align-items: center; gap: 18px; margin-left: 12px; color: var(--muted); font-size: 12.5px; }
+    .hotkeys b { color: var(--text); font-weight: 600; margin-right: 4px; }
+    .emergency {
+      margin-left: auto; background: #C42B1C; color: #fff; border: 0; border-radius: 6px;
+      padding: 9px 18px; font-size: 14px; cursor: pointer;
+    }
+    .emergency:hover { background: #a92215; }
+
+    /* 页签 */
+    .tabs { display: flex; padding: 0 20px; gap: 4px; background: transparent; }
+    .tab {
+      position: relative; padding: 10px 26px 12px; border: 0; background: transparent;
+      color: var(--muted); font-size: 13.5px; cursor: pointer; font-family: inherit;
+    }
+    .tab.active { color: var(--text); font-weight: 600; }
+    .tab.active::after {
+      content: ""; position: absolute; left: 18%; right: 18%; bottom: 4px; height: 3px;
+      border-radius: 2px; background: var(--accent);
+    }
+    .tab:hover { color: var(--text); }
+
+    main { flex: 1; overflow: auto; padding: 16px 24px 28px; }
+    .page { display: none; animation: fade .15s ease; }
+    .page.active { display: block; }
+    @keyframes fade { from { opacity: .6; } to { opacity: 1; } }
+
+    /* 卡片 */
     .card {
-      background: #fff; border: 1px solid #e3e3e3; border-radius: 10px;
-      padding: 16px 18px; margin-bottom: 14px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 16px 20px; margin-bottom: 14px;
     }
-    .row { display: flex; align-items: center; gap: 14px; padding: 8px 0; flex-wrap: wrap; }
-    .row + .row { border-top: 1px solid #f0f0f0; }
-    .label { width: 120px; color: #333; }
-    .hint { color: #888; font-size: 12px; }
-    input[type="number"], select {
-      width: 110px; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 6px; background: #fff;
-      font-size: 14px;
+    .card-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+    .card-desc { color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+    .card-row { display: flex; align-items: center; gap: 16px; }
+    .card-row .grow { flex: 1; }
+    .card-row + .card-row { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+
+    input[type="number"], input[type="text"], select {
+      background: var(--card); color: var(--text); border: 1px solid #C8C8C8;
+      border-radius: 5px; padding: 7px 10px; font-size: 13.5px; font-family: inherit;
+      outline: none;
     }
-    select { width: 170px; }
+    body.dark input, body.dark select { border-color: #555; }
+    input[type="number"] { width: 110px; }
+    select { min-width: 160px; }
     button {
-      border: 0; border-radius: 6px; padding: 8px 18px; font-size: 14px; cursor: pointer;
-      background: #0f6cbd; color: #fff;
+      font-family: inherit; font-size: 13.5px; border-radius: 5px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--hover); color: var(--text);
+      padding: 7px 14px;
     }
-    button:hover { background: #115ea3; }
-    button.secondary { background: #e8e8e8; color: #222; }
-    button.secondary:hover { background: #dcdcdc; }
+    button:hover { border-color: #bdbdbd; }
+    body.dark button:hover { border-color: #666; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { filter: brightness(1.08); }
+    button.danger { color: #C42B1C; }
     button:disabled { opacity: .45; cursor: default; }
-    #status { font-weight: 600; }
-    .status-bar { display: flex; align-items: center; gap: 12px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; }
-    .dot.on { background: #13a10e; box-shadow: 0 0 0 3px #13a10e22; }
-    textarea {
-      width: 100%; min-height: 150px; padding: 10px; border: 1px solid #d0d0d0; border-radius: 8px;
-      font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; resize: vertical;
+    .chip {
+      border: 1px solid var(--border); background: var(--hover); color: var(--text);
+      border-radius: 4px; padding: 4px 10px; font-size: 12.5px; cursor: pointer;
     }
-    pre {
-      background: #1e1e1e; color: #dcdcdc; padding: 12px; border-radius: 8px;
-      font-size: 12px; max-height: 220px; overflow: auto; white-space: pre-wrap;
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    .radio-row { display: flex; align-items: center; gap: 28px; }
+    .radio-row label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+    input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); }
+
+    /* 状态条 */
+    .status-line { display: flex; align-items: center; gap: 10px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; background: #999; }
+    .dot.on { background: #13A10E; box-shadow: 0 0 0 4px rgba(19,161,14,.15); }
+    .status-text { font-size: 16px; font-weight: 600; }
+    .status-sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+    .status-card { display: flex; align-items: center; }
+
+    /* 宏页布局 */
+    .macro-layout { display: grid; grid-template-columns: 320px 1fr; gap: 14px; align-items: start; }
+    .macro-left { position: sticky; top: 0; }
+    .macro-buttons { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .macro-buttons button { padding: 6px 12px; }
+    .macro-search { width: 100%; margin-bottom: 10px; }
+    .macro-list { height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--card); padding: 4px; }
+    .macro-item { padding: 8px 10px; border-radius: 5px; cursor: pointer; }
+    .macro-item:hover { background: var(--hover); }
+    .macro-item.selected { background: color-mix(in srgb, var(--accent) 15%, transparent); border-left: 3px solid var(--accent); }
+    .macro-item .name { font-weight: 600; font-size: 13.5px; }
+    .macro-item .meta { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+    .macro-footer { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    .macro-footer .grow { flex: 1; }
+    .macro-path { color: var(--muted); font-size: 11.5px; margin-top: 8px; word-break: break-all; }
+    .macro-head h2 { margin: 0 0 4px; font-size: 20px; }
+    .macro-head .meta { color: var(--muted); font-size: 12.5px; }
+    .loop-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; }
+    .actions-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .actions-head .grow { flex: 1; }
+    .action-list { height: 200px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; }
+    .action-item { padding: 7px 10px; border-radius: 4px; cursor: pointer; font-size: 13px; display: flex; gap: 8px; }
+    .action-item:hover { background: var(--hover); }
+    .action-item.selected { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+    .action-item .idx { color: var(--muted); width: 26px; flex: none; }
+    .attr-grid { display: grid; grid-template-columns: 150px 1fr; gap: 10px 16px; align-items: center; margin-top: 10px; }
+    .attr-grid label { color: var(--muted); font-size: 12.5px; }
+    .attr-grid input, .attr-grid select { width: 100%; }
+
+    /* 设置页 */
+    .settings-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px 20px; }
+    .settings-summary .k { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+    .settings-summary .v { font-weight: 600; }
+    .swatches { display: flex; gap: 10px; align-items: center; }
+    .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+    .swatch.active { border-color: var(--text); }
+    .save-row { display: flex; align-items: center; gap: 12px; }
+    .hint { color: var(--muted); font-size: 12px; }
+
+    /* 录制页 */
+    .record-hint { color: var(--muted); font-size: 12.5px; margin-top: 10px; line-height: 1.7; }
+    .record-options { display: flex; align-items: center; gap: 26px; margin-top: 14px; flex-wrap: wrap; }
+    .record-options label { display: flex; align-items: center; gap: 6px; }
+    .output { background: color-mix(in srgb, var(--text) 6%, transparent); border-radius: 6px; padding: 10px 12px; font-size: 12px; max-height: 120px; overflow: auto; white-space: pre-wrap; margin-top: 10px; }
+
+    /* 对话框 */
+    .dialog-mask {
+      position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none;
+      align-items: center; justify-content: center; z-index: 50;
     }
-    .keys kbd {
-      background: #f0f0f0; border: 1px solid #d5d5d5; border-bottom-width: 2px;
-      border-radius: 5px; padding: 2px 7px; font-size: 12px; margin-right: 4px;
+    .dialog-mask.show { display: flex; }
+    .dialog { background: var(--card); border-radius: 10px; padding: 20px; width: 640px; max-width: 90vw; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+    .dialog h3 { margin: 0 0 12px; font-size: 16px; }
+    .dialog textarea {
+      width: 100%; height: 260px; font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px;
+      background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 10px;
+      resize: vertical;
     }
-    .caps { color: #777; font-size: 12px; word-break: break-all; }
-    body.dark { background: #1b1b1b; color: #e8e8e8; }
-    body.dark .card { background: #262626; border-color: #3a3a3a; }
-    body.dark input, body.dark select, body.dark textarea { background: #333; color: #eee; border-color: #4a4a4a; }
-    body.dark button.secondary { background: #3a3a3a; color: #eee; }
-    body.dark kbd { background: #3a3a3a; border-color: #555; color: #eee; }
-    body.dark .hint, body.dark .sub, body.dark .caps { color: #9a9a9a; }
-    body.dark .row + .row { border-top-color: #333; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+    .dialog-error { color: #C42B1C; font-size: 12px; margin-top: 8px; white-space: pre-wrap; }
   </style>
 </head>
 <body>
-  <div class="page">
+  <div class="app">
     <header>
-      <div class="logo">◤</div>
-      <div>
-        <h1>轻点</h1>
-        <div class="sub">跨平台重写版 · Tauri 2 + Rust · 开发预览</div>
+      <div class="title-row">
+        <div class="logo">◤</div>
+        <div class="titles">
+          <h1>轻点</h1>
+          <div class="subtitle">轻量自动化 · Rust + Tauri 2 · 后台常驻</div>
+        </div>
+        <div class="hotkeys">
+          <span><b>F8</b>连点</span>
+          <span><b>F9</b>宏</span>
+          <span><b>F12</b>紧急停止</span>
+        </div>
+        <button class="emergency" id="emergencyBtn">紧急停止</button>
+      </div>
+      <div class="tabs">
+        <button class="tab active" data-page="click">鼠标连点</button>
+        <button class="tab" data-page="macro">鼠标宏</button>
+        <button class="tab" data-page="settings">设置</button>
+        <button class="tab" data-page="record">录制回放</button>
       </div>
     </header>
 
-    <div class="card">
-      <div class="row">
-        <span class="label">点击间隔</span>
-        <input id="interval" type="number" min="1" value="100" />
-        <span class="hint">毫秒（越小越快）</span>
-        <span class="label" style="width:auto">次数上限</span>
-        <input id="limit" type="number" min="0" value="0" />
-        <span class="hint">0 = 无限</span>
-      </div>
-      <div class="row">
-        <span class="label">点击模式</span>
-        <select id="mode">
-          <option value="single">单点（连续）</option>
-          <option value="double">双击</option>
-          <option value="hold">长按</option>
-          <option value="alternate">左右交替</option>
-          <option value="burst">连点后停顿</option>
-        </select>
-        <span class="label" style="width:auto">鼠标键</span>
-        <select id="button">
-          <option value="left">左键</option>
-          <option value="middle">中键</option>
-          <option value="right">右键</option>
-        </select>
-      </div>
-      <div class="row">
-        <span class="label">点击位置</span>
-        <select id="positionMode">
-          <option value="current">当前位置（跟随鼠标）</option>
-          <option value="fixed">固定坐标</option>
-        </select>
-        <input id="posX" type="number" value="0" style="width:90px" />
-        <input id="posY" type="number" value="0" style="width:90px" />
-        <button id="pickPos" class="secondary">拾取当前位置</button>
-        <span class="hint">固定坐标时每次点击都落到该点</span>
-      </div>      <div class="row">
-        <span class="label">拟人化抖动</span>
-        <input id="jitterMs" type="number" min="0" value="0" />
-        <span class="hint">间隔 ±ms</span>
-        <input id="jitterPx" type="number" min="0" value="0" />
-        <span class="hint">落点 ±px（0 关闭）</span>
-      </div>
-      <div class="row">
-        <span class="label">外观</span>
-        <select id="theme">
-          <option value="light">浅色</option>
-          <option value="dark">深色</option>
-          <option value="system">跟随系统</option>
-        </select>
-        <label class="hint"><input id="topmost" type="checkbox" /> 窗口置顶</label>
-        <label class="hint"><input id="sound" type="checkbox" checked /> 声音反馈</label>
-      </div>
-      <div class="row">
-        <span class="label">运行行为</span>
-        <label class="hint"><input id="clickCountdown" type="checkbox" /> 启动倒计时</label>
-        <input id="countdownSeconds" type="number" min="0" max="10" value="2" style="width:70px" />
-        <span class="hint">秒</span>
-        <label class="hint"><input id="autoHide" type="checkbox" /> 开始连点时隐藏窗口</label>
-        <label class="hint"><input id="autoReplay" type="checkbox" /> 录制后自动回放</label>
-      </div>      <div class="row status-bar">
-        <button id="startBtn">开始连点（F8）</button>
-        <button id="stopBtn" class="secondary">停止（F12）</button>
-        <span class="dot" id="dot"></span>
-        <span id="status">未运行</span>
-      </div>
-      <div class="row keys">
-        <span class="label">热键</span>
-        <span><kbd>F8</kbd> 开始/停止连点 <kbd>F12</kbd> 紧急停止（窗口失焦也有效）</span>
-      </div>
-    </div>
+    <main>
+      <!-- 连点页 -->
+      <section class="page active" id="page-click">
+        <div class="card status-card">
+          <div class="grow">
+            <div class="status-line">
+              <span class="dot" id="clickDot"></span>
+              <span class="status-text" id="clickStatus">未运行</span>
+            </div>
+            <div class="status-sub" id="clickSub">按热键或右侧按钮开始</div>
+          </div>
+          <button class="primary" id="clickToggle">开始连点 (F8)</button>
+        </div>
 
-    <div class="card">
-      <div class="row" style="border:0">
-        <span class="label" style="width:auto;font-weight:600">宏编辑</span>
-        <button id="loadMacroBtn" class="secondary">载入选中宏</button>
-        <button id="addWait" class="secondary">+等待</button>
-        <button id="addClick" class="secondary">+点击</button>
-        <button id="addKey" class="secondary">+按键</button>
-        <button id="addScroll" class="secondary">+滚轮</button>
-        <button id="saveMacroBtn">保存宏</button>
-      </div>
-      <div id="actionList" class="hint">尚未载入宏。</div>
-      <pre id="editOutput">先在上方宏列表选择宏，再点「载入选中宏」。</pre>
-    </div>
-    <div class="card">
-      <div class="row" style="border:0">
-        <span class="label" style="width:auto;font-weight:600">录制</span>
-        <button id="startRecBtn">开始录制</button>
-        <button id="stopRecBtn" class="secondary" disabled>停止并保存</button>
-        <span class="hint" id="recHint">录制点击/按键/移动，停止后保存为宏</span>
-      </div>
-      <pre id="recOutput">尚未录制。</pre>
-    </div>
-    <div class="card">
-      <div class="row" style="border:0">
-        <span class="label" style="width:auto;font-weight:600">宏</span>
-        <button id="refreshMacros" class="secondary">刷新</button>
-        <select id="macroList" style="width:300px"></select>
-        <button id="runMacro">运行宏</button>
-        <span class="hint" id="macroHint">从程序目录 Data/*.json 读取（兼容旧版轻点）</span>
-      </div>
-      <pre id="macroOutput">尚未运行宏。</pre>
-    </div>
-    <div class="card">
-      <div class="row" style="border:0">
-        <span class="label" style="width:auto;font-weight:600">脚本</span>
-        <span class="hint">支持 set / if / while / for / findcolor / findimage，与旧版语法一致</span>
-      </div>
-      <textarea id="script">set n = 0
-for i = 1 to 3
-  log "第 " + i + " 次"
-end</textarea>
-      <div class="row">
-        <button id="validateBtn" class="secondary">校验语法</button>
-        <button id="loadScriptBtn" class="secondary">载入选中宏为脚本</button>
-        <input id="scriptName" placeholder="另存为宏名称" style="width:220px" />
-        <button id="saveScriptBtn" class="secondary">另存为宏</button>
-      </div>      <div class="row">
-        <button id="runBtn">运行脚本</button>
-        <span class="hint">脚本在后台线程执行，可随时按 F12 停止（运行器接入后生效）</span>
-      </div>
-      <pre id="output">尚未运行。</pre>
-    </div>
+        <div class="card">
+          <div class="card-row">
+            <div class="grow">
+              <div class="card-title">点击间隔</div>
+              <div class="card-desc">两次点击之间的毫秒数，越小越快</div>
+            </div>
+            <input type="number" id="interval" min="1" value="100" />
+            <span class="hint" id="rateHint">≈ 每秒 10 次</span>
+          </div>
+          <div class="card-row">
+            <div class="grow">
+              <div class="card-title">常用频率</div>
+              <div class="card-desc">一键套用常见点击速度</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="chip" data-rate="5">5/秒</button>
+              <button class="chip" data-rate="10">10/秒</button>
+              <button class="chip" data-rate="20">20/秒</button>
+              <button class="chip" data-rate="50">50/秒</button>
+            </div>
+          </div>
+        </div>
 
-    <div class="card">
-      <div class="row" style="border:0">
-        <span class="label" style="width:auto;font-weight:600">从旧版迁移</span>
-        <input id="legacyPath" style="width:430px" value="D:\Apps\winui-clicker\Data" />
-        <button id="importLegacy" class="secondary">导入设置与宏</button>
-        <span class="hint" id="importHint">读取旧版目录，备份设置并复制宏</span>
+        <div class="card">
+          <div class="card-row">
+            <div class="grow">
+              <div class="card-title">拟人化抖动</div>
+              <div class="card-desc">给点击间隔和落点加随机偏差，更像真人操作（0 表示关闭）</div>
+            </div>
+            <span class="hint">间隔 ±</span>
+            <input type="number" id="jitterMs" min="0" value="0" style="width:80px" />
+            <span class="hint">落点 ±</span>
+            <input type="number" id="jitterPx" min="0" value="0" style="width:80px" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <div class="grow">
+              <div class="card-title">点击模式</div>
+              <div class="card-desc">选择每次触发时怎么点，参数仅对当前模式生效</div>
+            </div>
+            <select id="mode">
+              <option value="single">单点（连续）</option>
+              <option value="double">双击</option>
+              <option value="hold">长按</option>
+              <option value="alternate">左右交替</option>
+              <option value="burst">连点后停顿</option>
+            </select>
+          </div>
+          <div class="card-row">
+            <div class="grow">
+              <div class="card-title">点击位置</div>
+              <div class="card-desc">跟随鼠标当前位置，或固定到指定坐标</div>
+            </div>
+            <select id="positionMode">
+              <option value="current">当前位置（跟随鼠标）</option>
+              <option value="fixed">固定坐标</option>
+            </select>
+            <input type="number" id="posX" value="0" style="width:90px" />
+            <input type="number" id="posY" value="0" style="width:90px" />
+            <button class="chip" id="pickPos">拾取当前位置</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <div class="grow">
+              <div class="card-title">鼠标按键</div>
+              <div class="card-desc">选择要模拟的按键</div>
+            </div>
+            <div class="radio-row" id="buttonGroup">
+              <label><input type="radio" name="button" value="left" checked /> 左键</label>
+              <label><input type="radio" name="button" value="middle" /> 中键</label>
+              <label><input type="radio" name="button" value="right" /> 右键</label>
+            </div>
+          </div>
+          <div class="card-row">
+            <div class="grow">
+              <div class="card-title">安全限制</div>
+              <div class="card-desc">次数上限：0 表示无限（也可在「设置」里修改默认上限）</div>
+            </div>
+            <input type="number" id="limit" min="0" value="0" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 宏页 -->
+      <section class="page" id="page-macro">
+        <div class="macro-layout">
+          <div class="macro-left">
+            <div class="card">
+              <div class="macro-buttons">
+                <button id="macroNew">新建</button>
+                <button id="macroCopy">复制</button>
+                <button id="macroRename">重命名</button>
+                <button id="macroDelete">删除</button>
+              </div>
+              <input class="macro-search" type="text" id="macroSearch" placeholder="搜索宏..." style="width:100%" />
+              <div class="macro-list" id="macroList"></div>
+              <div class="macro-footer">
+                <button class="chip" id="macroRefresh">刷新</button>
+                <span class="grow"></span>
+                <span class="status-line" style="gap:6px"><span class="dot" id="macroDot"></span><span class="hint" id="macroRunState">未运行</span></span>
+              </div>
+              <button class="primary" id="macroRun" style="width:100%; margin-top:10px;">开始宏 (F9)</button>
+              <div class="macro-path" id="macroPath">宏目录：Data</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card macro-head">
+              <h2 id="macroTitle">未选择宏</h2>
+              <div class="meta" id="macroMeta">从左侧选择一个宏</div>
+            </div>
+
+            <div class="card">
+              <div class="loop-grid">
+                <div class="card-row" style="border:0; padding:0; margin:0;">
+                  <div class="grow">
+                    <div class="card-title">循环执行</div>
+                    <div class="card-desc">关闭时整段动作只跑一遍</div>
+                  </div>
+                  <label style="display:flex;align-items:center;gap:6px;">
+                    <input type="checkbox" id="loopEnabled" /> 开
+                  </label>
+                </div>
+                <div>
+                  <div class="card-title">循环次数</div>
+                  <div class="card-desc">0 表示无限循环</div>
+                  <input type="number" id="loopCount" value="0" style="width:100%;margin-top:6px" />
+                </div>
+                <div>
+                  <div class="card-title">循环间隔</div>
+                  <div class="card-desc">每轮之间的等待（毫秒）</div>
+                  <input type="number" id="loopIntervalMs" value="50" style="width:100%;margin-top:6px" />
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="actions-head">
+                <div class="card-title grow">动作</div>
+                <button id="actionAdd">添加</button>
+                <button id="actionScript">脚本...</button>
+                <button id="actionDelete">删除</button>
+                <button id="actionUp">上移</button>
+                <button id="actionDown">下移</button>
+              </div>
+              <div class="action-list" id="actionList"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="margin-bottom:6px">动作属性</div>
+              <div class="attr-grid" id="attrGrid">
+                <span class="hint">选择上方动作后编辑属性</span>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px;">
+              <button class="primary" id="macroSave">保存宏</button>
+              <span class="hint" id="saveHint"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 设置页 -->
+      <section class="page" id="page-settings">
+        <div class="card">
+          <div class="settings-summary">
+            <div><div class="k">热键</div><div class="v" id="sumHotkeys">F8 · F9 · F12</div></div>
+            <div><div class="k">点击模式</div><div class="v" id="sumClick">单点 · 100ms</div></div>
+            <div><div class="k">外观</div><div class="v" id="sumTheme">浅色 · #0F6CBD</div></div>
+            <div><div class="k">后台</div><div class="v">关闭到托盘</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <div class="grow"><div class="card-title">连点开关</div><div class="card-desc">按下后开始或停止连点</div></div>
+            <input type="text" id="hotkeyClick" value="F8" style="width:130px" />
+          </div>
+          <div class="card-row">
+            <div class="grow"><div class="card-title">宏开关</div><div class="card-desc">按下后开始或停止当前选中的宏 / 录制</div></div>
+            <input type="text" id="hotkeyMacro" value="F9" style="width:130px" />
+          </div>
+          <div class="card-row">
+            <div class="grow"><div class="card-title">紧急停止</div><div class="card-desc">立即停止连点和宏，不需要鼠标</div></div>
+            <input type="text" id="hotkeyEmergency" value="F12" style="width:130px" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <div class="grow"><div class="card-title">宏起跑倒计时</div><div class="card-desc">开始前的缓冲秒数，0 表示立即开始</div></div>
+            <input type="number" id="countdownSeconds" min="0" max="10" value="2" />
+          </div>
+          <div class="card-row">
+            <div class="grow"><div class="card-title">连点也启用倒计时</div><div class="card-desc">给连点启动也加一段缓冲</div></div>
+            <label><input type="checkbox" id="clickCountdown" /> 开</label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <div class="grow"><div class="card-title">默认间隔</div><div class="card-desc">启动时连点间隔的默认值（毫秒）</div></div>
+            <input type="number" id="defaultInterval" min="1" value="100" />
+          </div>
+          <div class="card-row">
+            <div class="grow"><div class="card-title">次数上限</div><div class="card-desc">连点达到上限后自动停止，0 表示无限</div></div>
+            <input type="number" id="defaultLimit" min="0" value="0" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <div class="grow"><div class="card-title">主题</div><div class="card-desc">跟随系统，或强制浅色 / 深色</div></div>
+            <select id="theme">
+              <option value="system">跟随系统</option>
+              <option value="light" selected>浅色</option>
+              <option value="dark">深色</option>
+            </select>
+          </div>
+          <div class="card-row">
+            <div class="grow"><div class="card-title">强调色</div><div class="card-desc">按钮与高亮使用的颜色，点击即时生效</div></div>
+            <div class="swatches" id="swatches"></div>
+            <input type="color" id="accentColor" value="#0F6CBD" style="width:44px;height:30px;padding:0;border:0;background:none;cursor:pointer" />
+          </div>
+          <div class="card-row">
+            <div class="grow"><div class="card-title">声音反馈</div><div class="card-desc">点击时播放轻提示音</div></div>
+            <label><input type="checkbox" id="soundFeedback" checked /> 开</label>
+          </div>
+          <div class="card-row">
+            <div class="grow"><div class="card-title">窗口置顶</div><div class="card-desc">保持轻点窗口在其他窗口之上</div></div>
+            <label><input type="checkbox" id="topmost" /> 开</label>
+          </div>
+          <div class="card-row">
+            <div class="grow"><div class="card-title">关闭窗口时隐藏到托盘</div><div class="card-desc">关闭按钮不退出程序，托盘可恢复或退出</div></div>
+            <span class="hint">已启用</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row">
+            <div class="grow"><div class="card-title">从旧版迁移</div><div class="card-desc">读取旧版 Data 目录，备份设置并复制宏</div></div>
+            <input type="text" id="legacyPath" value="D:\Apps\winui-clicker\Data" style="width:360px" />
+            <button id="importLegacy">导入</button>
+          </div>
+          <div class="output" id="legacyOutput">未导入。</div>
+        </div>
+
+        <div class="save-row">
+          <button class="primary" id="saveSettingsBtn">保存设置</button>
+          <span class="hint" id="settingsHint"></span>
+        </div>
+      </section>
+
+      <!-- 录制回放页 -->
+      <section class="page" id="page-record">
+        <div class="card">
+          <div class="card-title">录制操作</div>
+          <div class="card-desc">开始后正常操作鼠标和键盘；停止时自动保存为宏。录制期间程序不会注入任何输入。</div>
+          <div style="margin:14px 0 12px;">
+            <button class="primary" id="recordStart">开始录制</button>
+            <button id="recordStop" disabled style="margin-left:8px;">停止并保存</button>
+            <span class="hint" id="recordState" style="margin-left:12px;">未录制</span>
+          </div>
+          <div class="record-options">
+            <span class="hint">开始前倒计时</span>
+            <input type="number" id="recordCountdown" min="0" max="10" value="3" style="width:80px" />
+            <label><input type="checkbox" id="recordWheel" checked /> 记录滚轮</label>
+            <label><input type="checkbox" id="recordKeys" checked /> 记录键盘</label>
+            <label><input type="checkbox" id="recordMove" /> 记录鼠标移动</label>
+            <label><input type="checkbox" id="simplifyRecording" checked /> 简化轨迹</label>
+          </div>
+          <div class="record-hint">默认记录：鼠标左/中/右键、滚轮、键盘按键（组合键会合并成一条）。热键 F8/F9/F12 不会录进去。</div>
+          <div class="output" id="recordOutput">尚未录制。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">回放</div>
+          <div class="card-desc">录制完成后会自动选中该宏；点「回放刚录制的宏」即可重放。回放同样受倒计时和 F12 紧急停止保护。</div>
+          <div style="margin-top:12px; display:flex; gap:10px; align-items:center;">
+            <button id="replayLast">回放刚录制的宏</button>
+            <span class="hint" id="replayHint">还没有录制记录</span>
+          </div>
+          <div class="output" id="replayOutput"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 脚本对话框 -->
+  <div class="dialog-mask" id="scriptDialog">
+    <div class="dialog">
+      <h3>脚本编辑</h3>
+      <div class="hint" style="margin-bottom:8px">支持 wait / click / move / key / scroll / log / set / if / while / for / findcolor / findimage，中英文均可。</div>
+      <textarea id="scriptText" spellcheck="false"></textarea>
+      <div class="dialog-error" id="scriptError"></div>
+      <div class="dialog-actions">
+        <button id="scriptCancel">取消</button>
+        <button id="scriptValidate">校验</button>
+        <button class="primary" id="scriptSave">保存到当前宏</button>
       </div>
-      <pre id="importOutput">未导入。</pre>
     </div>
-    <div class="card caps" id="caps">正在读取平台能力…</div>
   </div>
 
   <script>
@@ -218,266 +533,625 @@ end</textarea>
       if (!window.__TAURI__) return Promise.reject(new Error('非 Tauri 环境'));
       return window.__TAURI__.core.invoke(cmd, args || {});
     };
-
     const $ = (id) => document.getElementById(id);
-    const setStatus = (running, count) => {
-      $('dot').classList.toggle('on', !!running);
-      $('status').textContent = running ? `运行中 · 已点击 ${count} 次` : (count > 0 ? `已停止 · 共 ${count} 次` : '未运行');
-      $('startBtn').disabled = !!running;
-      $('stopBtn').disabled = !running;
+
+    const state = {
+      settings: null,
+      macros: [],
+      selectedMacro: null,   // { path, macro }
+      selectedAction: -1,
+      lastRecorded: null,
+      recording: false,
+      clickRunning: false,
+      macroRunning: false,
     };
 
-    const poll = async () => {
-      try {
-        const s = await invoke('click_status');
-        setStatus(s.running, s.count);
-        if (window.__refreshRecording) await window.__refreshRecording();
-      } catch (e) { /* 忽略轮询错误 */ }
-      setTimeout(poll, 500);
-    };
-
-    $('startBtn').addEventListener('click', async () => {
-      try {
-        await invoke('start_click', {
-          intervalMs: Number($('interval').value) || 100,
-          limit: Number($('limit').value) || 0,
-          mode: $('mode').value,
-          button: $('button').value,
-          jitterMs: Number($('jitterMs').value) || 0,
-          jitterPx: Number($('jitterPx').value) || 0,
-          positionMode: $('positionMode').value,
-          positionX: Number($('posX').value) || 0,
-          positionY: Number($('posY').value) || 0,
-        });
-      } catch (e) { $('output').textContent = '启动失败：' + e; }
-    });
-
-    $('stopBtn').addEventListener('click', async () => {
-      try { await invoke('stop_click'); } catch (e) { $('output').textContent = '停止失败：' + e; }
-    });
-
-    $('runBtn').addEventListener('click', async () => {
-      $('output').textContent = '运行中…';
-      try {
-        const result = await invoke('run_script_cmd', { text: $('script').value });
-        $('output').textContent = (result.reports || []).join('\n') || ('结果：' + result.outcome);
-      } catch (e) { $('output').textContent = '执行失败：' + e; }
-    });
-
-    const collectSettings = () => ({
-      intervalMs: Number($('interval').value) || 100,
-      limit: Number($('limit').value) || 0,
-      mode: $('mode').value,
-      button: $('button').value,
-      jitterMs: Number($('jitterMs').value) || 0,
-      jitterPx: Number($('jitterPx').value) || 0,
-      language: 'zh',
-      theme: $('theme').value,
-      topmost: $('topmost').checked,
-      soundFeedback: $('sound').checked,
-      positionMode: $('positionMode').value,
-      positionX: Number($('posX').value) || 0,
-      positionY: Number($('posY').value) || 0,
-      countdownSeconds: Number($('countdownSeconds').value) || 0,
-      clickCountdown: $('clickCountdown').checked,
-      autoHideOnRun: $('autoHide').checked,
-      autoReplayAfterRecording: $('autoReplay').checked,
-    });
-
-    const applyTheme = () => {
-      const theme = $('theme').value;
+    /* ---------- 通用 ---------- */
+    function applyAccent(color) {
+      document.documentElement.style.setProperty('--accent', color || '#0F6CBD');
+    }
+    function applyTheme(theme) {
       const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.body.classList.toggle('dark', dark);
-    };
+    }
+    function vkToLabel(vk) {
+      if (vk >= 0x70 && vk <= 0x87) return 'F' + (vk - 0x6F);
+      if (vk >= 0x41 && vk <= 0x5A) return String.fromCharCode(vk);
+      if (vk >= 0x30 && vk <= 0x39) return String.fromCharCode(vk);
+      return '0x' + Number(vk).toString(16).toUpperCase();
+    }
+    function labelToVk(text) {
+      const value = (text || '').trim().toUpperCase();
+      if (!value) return 0;
+      const f = value.match(/^F(\d{1,2})$/);
+      if (f) return 0x6F + parseInt(f[1], 10);
+      if (value.length === 1) return value.charCodeAt(0);
+      if (value.startsWith('0X')) return parseInt(value.slice(2), 16) || 0;
+      return parseInt(value, 10) || 0;
+    }
 
-    const applyPreferences = () => {
-      applyTheme();
-      invoke('apply_preferences', { theme: $('theme').value, topmost: $('topmost').checked }).catch(() => {});
-    };
+    /* ---------- 页签 ---------- */
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.page === name));
+      document.querySelectorAll('.page').forEach((page) => page.classList.toggle('active', page.id === 'page-' + name));
+    }
+    document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => switchTab(tab.dataset.page)));
 
-    const saveSettings = () => {
-      invoke('save_settings', { settings: collectSettings() }).catch(() => {});
-      applyPreferences();
-    };
+    /* ---------- 设置 ---------- */
+    async function loadSettings() {
+      const saved = await invoke('load_settings');
+      state.settings = saved && !saved.error ? saved : {};
+      const s = state.settings;
+      $('interval').value = s.intervalMs || 100;
+      $('jitterMs').value = s.jitterMs || 0;
+      $('jitterPx').value = s.jitterPx || 0;
+      $('mode').value = s.mode || 'single';
+      $('positionMode').value = s.positionMode || 'current';
+      $('posX').value = s.positionX || 0;
+      $('posY').value = s.positionY || 0;
+      $('limit').value = s.limit || 0;
+      if (s.button) document.querySelectorAll('input[name="button"]').forEach((radio) => { radio.checked = radio.value === s.button; });
+      $('hotkeyClick').value = vkToLabel(s.hotkeyClick || 0x77);
+      $('hotkeyMacro').value = vkToLabel(s.hotkeyMacro || 0x78);
+      $('hotkeyEmergency').value = vkToLabel(s.hotkeyEmergency || 0x7B);
+      $('countdownSeconds').value = s.countdownSeconds ?? 2;
+      $('clickCountdown').checked = !!s.clickCountdown;
+      $('defaultInterval').value = s.intervalMs || 100;
+      $('defaultLimit').value = s.limit || 0;
+      $('theme').value = s.theme || 'light';
+      $('accentColor').value = s.accentColor || '#0F6CBD';
+      $('soundFeedback').checked = s.soundFeedback !== false;
+      $('topmost').checked = !!s.topmost;
+      $('recordCountdown').value = s.recordCountdown ? s.recordCountdown : 3;
+      $('recordWheel').checked = s.recordWheel !== false;
+      $('recordKeys').checked = s.recordKeys !== false;
+      $('recordMove').checked = !!s.recordMouseMove;
+      $('simplifyRecording').checked = s.simplifyRecording !== false;
+      applyAccent($('accentColor').value);
+      applyTheme($('theme').value);
+      updateSummary();
+      renderSwatches();
+    }
 
-    ['interval', 'limit', 'mode', 'button', 'jitterMs', 'jitterPx', 'theme', 'topmost', 'sound', 'positionMode', 'posX', 'posY', 'clickCountdown', 'countdownSeconds', 'autoHide', 'autoReplay'].forEach((id) => {
-      $(id).addEventListener('change', saveSettings);
-    });
+    function collectSettings() {
+      const base = state.settings || {};
+      const button = document.querySelector('input[name="button"]:checked');
+      return {
+        ...base,
+        intervalMs: Number($('interval').value) || 100,
+        limit: Number($('limit').value) || 0,
+        mode: $('mode').value,
+        button: button ? button.value : 'left',
+        jitterMs: Number($('jitterMs').value) || 0,
+        jitterPx: Number($('jitterPx').value) || 0,
+        language: base.language || 'zh',
+        theme: $('theme').value,
+        topmost: $('topmost').checked,
+        soundFeedback: $('soundFeedback').checked,
+        positionMode: $('positionMode').value,
+        positionX: Number($('posX').value) || 0,
+        positionY: Number($('posY').value) || 0,
+        countdownSeconds: Number($('countdownSeconds').value) || 0,
+        clickCountdown: $('clickCountdown').checked,
+        hotkeyClick: labelToVk($('hotkeyClick').value),
+        hotkeyMacro: labelToVk($('hotkeyMacro').value),
+        hotkeyEmergency: labelToVk($('hotkeyEmergency').value),
+        accentColor: $('accentColor').value,
+        recordWheel: $('recordWheel').checked,
+        recordKeys: $('recordKeys').checked,
+        recordMouseMove: $('recordMove').checked,
+        simplifyRecording: $('simplifyRecording').checked,
+        recordCountdown: Number($('recordCountdown').value) || 0,
+        autoReplayAfterRecording: !!base.autoReplayAfterRecording,
+        autoHideOnRun: !!base.autoHideOnRun,
+      };
+    }
 
-    const refreshMacros = async () => {
-      try {
-        const result = await invoke('list_macros');
-        const list = $('macroList');
-        list.innerHTML = '';
-        (result.macros || []).forEach((macroInfo) => {
-          const option = document.createElement('option');
-          option.value = macroInfo.name;
-          option.textContent = `${macroInfo.name}（${macroInfo.actions} 个动作）`;
-          list.appendChild(option);
-        });
-        const errors = result.errors || [];
-        $('macroHint').textContent = errors.length
-          ? `共 ${(result.macros || []).length} 个宏，${errors.length} 个读取失败`
-          : `共 ${(result.macros || []).length} 个宏（旧版格式兼容）`;
-      } catch (error) {
-        $('macroHint').textContent = '读取宏失败：' + error;
-      }
-    };
+    async function saveSettings(silent) {
+      const settings = collectSettings();
+      state.settings = settings;
+      await invoke('save_settings', { settings });
+      await invoke('apply_preferences', { theme: settings.theme, topmost: settings.topmost });
+      updateSummary();
+      if (!silent) { $('settingsHint').textContent = '已保存 · ' + new Date().toLocaleTimeString(); }
+    }
 
-    $('refreshMacros').addEventListener('click', refreshMacros);
-    $('runMacro').addEventListener('click', async () => {
-      const name = $('macroList').value;
-      if (!name) { $('macroOutput').textContent = '没有可运行的宏'; return; }
-      $('macroOutput').textContent = '运行中：' + name;
-      try {
-        const result = await invoke('run_macro_cmd', { name });
-        const reports = result.reports || [];
-        $('macroOutput').textContent = `结果：${result.outcome}\n` + reports.join('\n');
-      } catch (error) {
-        $('macroOutput').textContent = '运行失败：' + error;
-      }
-    });
-    let editingMacro = null;
-    const describeAction = (action) => {
-      const type = action.Type || '?';
-      const parts = [type];
-      if (action.X !== undefined && action.Y !== undefined) parts.push('(' + action.X + ', ' + action.Y + ')');
-      if (action.WaitSeconds !== undefined) parts.push(action.WaitSeconds + 's');
-      if (action.VirtualKey !== undefined) parts.push('VK 0x' + Number(action.VirtualKey).toString(16).toUpperCase());
-      if (action.Expression) parts.push(action.Expression);
-      if (action.Operation && action.Operation !== 'Click') parts.push(action.Operation);
-      return parts.join(' ');
-    };
-    const renderActions = () => {
-      const container = $('actionList');
+    function updateSummary() {
+      $('sumHotkeys').textContent = [$('hotkeyClick').value, $('hotkeyMacro').value, $('hotkeyEmergency').value].join(' · ');
+      const modeMap = { single: '单点', double: '双击', hold: '长按', alternate: '左右交替', burst: '连发' };
+      $('sumClick').textContent = (modeMap[$('mode').value] || '单点') + ' · ' + $('interval').value + 'ms';
+      $('sumTheme').textContent = ($('theme').value === 'dark' ? '深色' : $('theme').value === 'light' ? '浅色' : '跟随系统') + ' · ' + $('accentColor').value.toUpperCase();
+      const rate = Math.round(1000 / Math.max(1, Number($('interval').value) || 100));
+      $('rateHint').textContent = '≈ 每秒 ' + rate + ' 次';
+    }
+
+    const SWATCHES = ['#0F6CBD', '#0078D4', '#107C10', '#D13438', '#E3008C', '#FF8C00', '#8764B8', '#69797E'];
+    function renderSwatches() {
+      const container = $('swatches');
       container.innerHTML = '';
-      if (!editingMacro) { container.textContent = '尚未载入宏。'; return; }
-      const actions = editingMacro.macro.Actions || [];
-      if (!actions.length) { container.textContent = '没有动作，用上方按钮添加。'; return; }
-      actions.forEach((action, index) => {
-        const row = document.createElement('div');
-        row.className = 'row';
-        row.style.border = '0';
-        const label = document.createElement('span');
-        label.className = 'hint';
-        label.textContent = (index + 1) + '. ' + describeAction(action);
-        row.appendChild(label);
-        const up = document.createElement('button');
-        up.className = 'secondary'; up.textContent = '↑';
-        up.onclick = () => { if (index > 0) { const tmp = actions[index - 1]; actions[index - 1] = actions[index]; actions[index] = tmp; renderActions(); } };
-        const down = document.createElement('button');
-        down.className = 'secondary'; down.textContent = '↓';
-        down.onclick = () => { if (index < actions.length - 1) { const tmp = actions[index + 1]; actions[index + 1] = actions[index]; actions[index] = tmp; renderActions(); } };
-        const del = document.createElement('button');
-        del.className = 'secondary'; del.textContent = '删除';
-        del.onclick = () => { actions.splice(index, 1); renderActions(); };
-        row.appendChild(up); row.appendChild(down); row.appendChild(del);
-        container.appendChild(row);
+      SWATCHES.forEach((color) => {
+        const swatch = document.createElement('div');
+        swatch.className = 'swatch' + ((($('accentColor').value || '').toUpperCase() === color ? ' active' : ''));
+        swatch.style.background = color;
+        swatch.onclick = () => { $('accentColor').value = color; applyAccent(color); renderSwatches(); updateSummary(); saveSettings(true); };
+        container.appendChild(swatch);
       });
-    };
-    $('loadMacroBtn').addEventListener('click', async () => {
-      const name = $('macroList').value;
-      if (!name) { $('editOutput').textContent = '先选择宏'; return; }
-      try {
-        const result = await invoke('load_macro_for_edit', { name });
-        editingMacro = { path: result.path, macro: result.macro };
-        renderActions();
-        $('editOutput').textContent = '已载入「' + result.macro.Name + '」，共 ' + ((result.macro.Actions || []).length) + ' 个动作\n' + result.path;
-      } catch (error) { $('editOutput').textContent = '载入失败：' + error; }
+    }
+
+    document.querySelectorAll('[data-rate]').forEach((button) => {
+      button.addEventListener('click', () => {
+        $('interval').value = Math.round(1000 / Number(button.dataset.rate));
+        updateSummary();
+        saveSettings(true);
+      });
     });
-    const appendAction = (action) => {
-      if (!editingMacro) { $('editOutput').textContent = '先载入宏'; return; }
-      editingMacro.macro.Actions = editingMacro.macro.Actions || [];
-      editingMacro.macro.Actions.push(action);
-      renderActions();
-    };
-    $('addWait').addEventListener('click', () => appendAction({ Type: 'Wait', WaitSeconds: 0.5 }));
-    $('addClick').addEventListener('click', () => appendAction({ Type: 'MouseClick', X: 0, Y: 0, Operation: 'Click', PositionMode: 'Current' }));
-    $('addKey').addEventListener('click', () => appendAction({ Type: 'KeyPress', VirtualKey: 112, Modifiers: 0 }));
-    $('addScroll').addEventListener('click', () => appendAction({ Type: 'MouseScroll', Direction: 'Down', Notches: 1 }));
-    $('saveMacroBtn').addEventListener('click', async () => {
-      if (!editingMacro) { $('editOutput').textContent = '先载入宏'; return; }
-      try {
-        await invoke('save_macro_file', { path: editingMacro.path, macroJson: editingMacro.macro });
-        $('editOutput').textContent = '已保存：' + editingMacro.path;
-        refreshMacros();
-      } catch (error) { $('editOutput').textContent = '保存失败：' + error; }
+    ['interval', 'jitterMs', 'jitterPx', 'mode', 'positionMode', 'posX', 'posY', 'limit'].forEach((id) => {
+      $(id).addEventListener('change', () => { updateSummary(); saveSettings(true); });
     });
+    document.querySelectorAll('input[name="button"]').forEach((radio) => radio.addEventListener('change', () => saveSettings(true)));
     $('pickPos').addEventListener('click', async () => {
       try {
         const position = await invoke('get_cursor_position');
-        $('posX').value = position.x;
-        $('posY').value = position.y;
-        $('positionMode').value = 'fixed';
-        saveSettings();
-        $('output').textContent = '已拾取当前位置：(' + position.x + ', ' + position.y + ')，连点将固定在此点';
-      } catch (error) { $('output').textContent = '拾取失败：' + error; }
+        $('posX').value = position.x; $('posY').value = position.y; $('positionMode').value = 'fixed';
+        saveSettings(true);
+        $('clickSub').textContent = '已拾取坐标 (' + position.x + ', ' + position.y + ')';
+      } catch (error) { $('clickSub').textContent = '拾取失败：' + error; }
     });
-    $('validateBtn').addEventListener('click', async () => {
+    ['theme', 'accentColor', 'soundFeedback', 'topmost', 'hotkeyClick', 'hotkeyMacro', 'hotkeyEmergency',
+     'countdownSeconds', 'clickCountdown', 'recordCountdown', 'recordWheel', 'recordKeys', 'recordMove', 'simplifyRecording']
+      .forEach((id) => $(id).addEventListener('change', () => {
+        applyAccent($('accentColor').value);
+        applyTheme($('theme').value);
+        renderSwatches();
+        updateSummary();
+        saveSettings(true);
+      }));
+    $('saveSettingsBtn').addEventListener('click', () => saveSettings(false));
+    $('importLegacy').addEventListener('click', async () => {
+      $('legacyOutput').textContent = '正在导入…';
       try {
-        const result = await invoke('validate_script', { text: $('script').value });
-        $('output').textContent = result.ok
-          ? '语法正确，共 ' + result.actions + ' 个动作'
-          : '语法错误：\n' + (result.errors || []).join('\n');
-      } catch (error) { $('output').textContent = '校验失败：' + error; }
+        const result = await invoke('import_legacy_settings', { path: $('legacyPath').value.trim() });
+        $('legacyOutput').textContent =
+          '导入成功：迁移宏 ' + result.migratedMacros + ' 个\n备份：' + result.backup +
+          ((result.copyErrors || []).length ? '\n复制失败 ' + result.copyErrors.length + ' 个' : '');
+        await loadSettings();
+        await loadMacros(true);
+      } catch (error) { $('legacyOutput').textContent = '导入失败：' + error; }
     });
-    $('loadScriptBtn').addEventListener('click', async () => {
-      const name = $('macroList').value;
-      if (!name) { $('output').textContent = '先在上方宏列表选择宏'; return; }
+
+    /* ---------- 连点 ---------- */
+    function renderClickStatus(running, count) {
+      state.clickRunning = running;
+      $('clickDot').classList.toggle('on', running);
+      $('clickStatus').textContent = running ? '运行中 · 已点击 ' + count + ' 次' : '未运行';
+      $('clickSub').textContent = running ? '按 F8 或右侧按钮停止' : '按热键或右侧按钮开始';
+      $('clickToggle').textContent = running ? '停止连点 (F8)' : '开始连点 (F8)';
+      $('clickToggle').classList.toggle('primary', !running);
+    }
+    $('clickToggle').addEventListener('click', async () => {
       try {
-        const result = await invoke('load_macro_as_script', { name });
-        $('script').value = result.text;
-        $('output').textContent = '已从宏「' + name + '」导出脚本（可编辑后另存）';
-      } catch (error) { $('output').textContent = '导出失败：' + error; }
+        if (state.clickRunning) { await invoke('stop_click'); }
+        else {
+          const settings = collectSettings();
+          await invoke('start_click', {
+            intervalMs: settings.intervalMs, limit: settings.limit, mode: settings.mode,
+            button: settings.button, jitterMs: settings.jitterMs, jitterPx: settings.jitterPx,
+            positionMode: settings.positionMode, positionX: settings.positionX, positionY: settings.positionY,
+          });
+        }
+        const status = await invoke('click_status');
+        renderClickStatus(status.running, status.count);
+      } catch (error) { $('clickSub').textContent = '操作失败：' + error; }
     });
-    $('saveScriptBtn').addEventListener('click', async () => {
-      const name = $('scriptName').value.trim() || '脚本宏';
+    $('emergencyBtn').addEventListener('click', async () => {
+      try { await invoke('stop_click'); } catch (e) {}
+      try { await invoke('stop_recording'); } catch (e) {}
+      const status = await invoke('click_status');
+      renderClickStatus(status.running, status.count);
+    });
+
+    /* ---------- 宏 ---------- */
+    async function loadMacros(keepSelection) {
+      const result = await invoke('list_macros');
+      state.macros = result.macros || [];
+      renderMacroList();
+      $('macroPath').textContent = '宏目录：Data · 共 ' + state.macros.length + ' 个宏' + ((result.errors || []).length ? '（' + result.errors.length + ' 个读取失败）' : '');
+      if (keepSelection && state.selectedMacro) {
+        const still = state.macros.find((item) => item.name === state.selectedMacro.macro.Name);
+        if (still) await selectMacro(still.name);
+      }
+    }
+    function renderMacroList() {
+      const filter = ($('macroSearch').value || '').trim().toLowerCase();
+      const container = $('macroList');
+      container.innerHTML = '';
+      state.macros.filter((item) => !filter || item.name.toLowerCase().includes(filter)).forEach((item) => {
+        const div = document.createElement('div');
+        div.className = 'macro-item' + (state.selectedMacro && state.selectedMacro.macro.Name === item.name ? ' selected' : '');
+        div.innerHTML = '<div class="name"></div><div class="meta"></div>';
+        div.querySelector('.name').textContent = item.name;
+        div.querySelector('.meta').textContent = item.actions + ' 个动作 · 循环' + (item.loopEnabled ? '开' : '关') + (item.loopIntervalMs ? ' · ' + item.loopIntervalMs + 'ms' : '');
+        div.onclick = () => selectMacro(item.name);
+        container.appendChild(div);
+      });
+      if (!state.macros.length) container.innerHTML = '<div class="hint" style="padding:10px">还没有宏，点「新建」或去「录制回放」录一个。</div>';
+    }
+    $('macroSearch').addEventListener('input', renderMacroList);
+    $('macroRefresh').addEventListener('click', () => loadMacros(true));
+
+    async function selectMacro(name) {
       try {
-        const result = await invoke('save_script_as_macro', { name, text: $('script').value });
-        $('output').textContent = '已保存宏「' + result.name + '」（' + result.actions + ' 个动作）\n' + result.path;
-        refreshMacros();
-      } catch (error) { $('output').textContent = '保存失败：' + error; }
+        const result = await invoke('load_macro_for_edit', { name });
+        state.macroPath = result.path;
+        state.selectedMacro = { path: result.path, macro: result.macro };
+        state.selectedAction = (result.macro.Actions && result.macro.Actions.length) ? 0 : -1;
+        renderMacroDetail();
+        renderMacroList();
+      } catch (error) { $('macroMeta').textContent = '载入失败：' + error; }
+    }
+
+    function actionLabel(action) {
+      const type = action.Type || '?';
+      const map = { MouseClick: '点击', Wait: '等待', KeyPress: '按键', MouseScroll: '滚轮', FindColor: '找色', FindImage: '找图', Log: '日志', SetVariable: '变量', If: '如果', ElseIf: '否则如果', Else: '否则', EndBlock: '结束', While: '当', Loop: '循环', For: '对于', Break: '跳出', Continue: '继续', ExecuteMacro: '执行宏' };
+      const parts = [map[type] || type];
+      if (action.Type === 'MouseClick') {
+        parts.push(action.Operation === 'MoveTo' ? '移动到' : (action.Operation === 'RightClick' ? '右键' : action.Operation === 'MiddleClick' ? '中键' : '左键'));
+        if (action.PositionMode === 'Current') parts.push('当前位置'); else parts.push('(' + action.X + ', ' + action.Y + ')');
+      } else if (action.Type === 'Wait') parts.push((action.WaitSeconds ?? 0) + ' 秒');
+      else if (action.Type === 'KeyPress') parts.push('0x' + Number(action.VirtualKey || 0).toString(16).toUpperCase());
+      else if (action.Type === 'MouseScroll') parts.push((action.Direction === 'Up' ? '上' : '下') + ' ×' + (action.Notches || 1));
+      else if (action.Type === 'FindColor') parts.push(action.TargetColor || '');
+      else if (action.Type === 'FindImage') parts.push(action.ImagePath || '');
+      else if (action.Expression) parts.push(action.Expression);
+      return parts.join(' ');
+    }
+
+    function renderMacroDetail() {
+      const selected = state.selectedMacro;
+      if (!selected) {
+        $('macroTitle').textContent = '未选择宏';
+        $('macroMeta').textContent = '从左侧选择一个宏';
+        $('loopEnabled').checked = false;
+        $('loopCount').value = 0;
+        $('loopIntervalMs').value = 50;
+        $('actionList').innerHTML = '';
+        $('attrGrid').innerHTML = '<span class="hint">选择上方动作后编辑属性</span>';
+        return;
+      }
+      const macro = selected.macro;
+      $('macroTitle').textContent = macro.Name || '未命名宏';
+      const actions = macro.Actions || [];
+      const type = actions[0] ? (actions[0].Type || 'MouseClick') : 'MouseClick';
+      $('macroMeta').textContent = actions.length + ' 个动作 · 循环' + (macro.LoopEnabled ? '开' : '关') + ' · ' + (macro.LoopIntervalMs || 0) + 'ms · ' + type;
+      $('loopEnabled').checked = !!macro.LoopEnabled;
+      $('loopCount').value = macro.LoopCount || 0;
+      $('loopIntervalMs').value = macro.LoopIntervalMs || 50;
+      renderActionList();
+      renderActionAttrs();
+      $('macroPath').textContent = '宏目录：' + selected.path;
+    }
+
+    function renderActionList() {
+      const container = $('actionList');
+      container.innerHTML = '';
+      const actions = state.selectedMacro ? state.selectedMacro.macro.Actions || [] : [];
+      actions.forEach((action, index) => {
+        const div = document.createElement('div');
+        div.className = 'action-item' + (index === state.selectedAction ? ' selected' : '');
+        const idx = document.createElement('span'); idx.className = 'idx'; idx.textContent = (index + 1) + '.';
+        const label = document.createElement('span'); label.textContent = actionLabel(action);
+        div.appendChild(idx); div.appendChild(label);
+        div.onclick = () => { state.selectedAction = index; renderActionList(); renderActionAttrs(); };
+        container.appendChild(div);
+      });
+      if (!actions.length) container.innerHTML = '<div class="hint" style="padding:10px">还没有动作，点「添加」。</div>';
+    }
+
+    const ACTION_TYPES = ['MouseClick', 'Wait', 'KeyPress', 'MouseScroll', 'FindColor', 'FindImage', 'Log', 'SetVariable', 'If', 'ElseIf', 'Else', 'EndBlock', 'While', 'Loop', 'For', 'Break', 'Continue'];
+
+    function actionDefault(type) {
+      const base = { Type: type };
+      if (type === 'MouseClick') Object.assign(base, { Operation: 'Click', PositionMode: 'Current', X: 0, Y: 0 });
+      if (type === 'Wait') base.WaitSeconds = 0.5;
+      if (type === 'KeyPress') Object.assign(base, { VirtualKey: 0x70, Modifiers: 0 });
+      if (type === 'MouseScroll') Object.assign(base, { Direction: 'Down', Notches: 1 });
+      if (type === 'FindColor') Object.assign(base, { TargetColor: '#FF0000', Tolerance: 10, TimeoutMs: 2000, Operation: 'None' });
+      if (type === 'FindImage') Object.assign(base, { ImagePath: '', MatchThreshold: 0.8, Operation: 'None' });
+      if (type === 'Log') base.Expression = '"hello"';
+      if (type === 'SetVariable') Object.assign(base, { VarName: 'x', Expression: '1' });
+      if (['If', 'ElseIf', 'While'].includes(type)) base.Expression = '1 == 1';
+      if (type === 'Loop') base.Expression = '3';
+      if (type === 'For') Object.assign(base, { VarName: 'i', ParamA: '1', ParamB: '3', ParamC: '1' });
+      return base;
+    }
+
+    function attrField(label, input) {
+      const wrapperLabel = document.createElement('label');
+      wrapperLabel.textContent = label;
+      const wrapper = document.createElement('div');
+      wrapper.appendChild(input);
+      return [wrapperLabel, wrapper];
+    }
+    function numberInput(value, onChange) {
+      const input = document.createElement('input');
+      input.type = 'number'; input.value = value;
+      input.onchange = () => onChange(Number(input.value) || 0);
+      return input;
+    }
+    function textInput(value, onChange) {
+      const input = document.createElement('input');
+      input.type = 'text'; input.value = value ?? '';
+      input.onchange = () => onChange(input.value);
+      return input;
+    }
+    function selectInput(options, value, onChange) {
+      const select = document.createElement('select');
+      options.forEach(([val, label]) => {
+        const option = document.createElement('option'); option.value = val; option.textContent = label; select.appendChild(option);
+      });
+      select.value = value;
+      select.onchange = () => onChange(select.value);
+      return select;
+    }
+
+    function renderActionAttrs() {
+      const grid = $('attrGrid');
+      grid.innerHTML = '';
+      const actions = state.selectedMacro ? state.selectedMacro.macro.Actions || [] : [];
+      const index = state.selectedAction;
+      if (index < 0 || index >= actions.length) {
+        grid.innerHTML = '<span class="hint">选择上方动作后编辑属性</span>';
+        return;
+      }
+      const action = actions[index];
+      const update = (key, value) => { action[key] = value; renderActionList(); };
+      const rows = [];
+      rows.push(attrField('类型', selectInput(ACTION_TYPES.map((t) => [t, t]), action.Type, (value) => {
+        const replacement = actionDefault(value);
+        Object.keys(action).forEach((key) => delete action[key]);
+        Object.assign(action, replacement);
+        state.selectedMacro.macro.Actions[index] = action;
+        renderActionList(); renderActionAttrs();
+      })));
+      if (action.Type === 'MouseClick') {
+        rows.push(attrField('操作', selectInput([['Click', '左键点击'], ['RightClick', '右键点击'], ['MiddleClick', '中键点击'], ['MoveTo', '移动到']], action.Operation || 'Click', (value) => update('Operation', value))));
+        rows.push(attrField('位置模式', selectInput([['Current', '当前位置'], ['Absolute', '绝对坐标']], action.PositionMode || 'Current', (value) => update('PositionMode', value))));
+        rows.push(attrField('X', numberInput(action.X ?? 0, (value) => update('X', value))));
+        rows.push(attrField('Y', numberInput(action.Y ?? 0, (value) => update('Y', value))));
+      } else if (action.Type === 'Wait') {
+        rows.push(attrField('等待秒数', numberInput(action.WaitSeconds ?? 0.5, (value) => update('WaitSeconds', value))));
+      } else if (action.Type === 'KeyPress') {
+        rows.push(attrField('虚拟键码', textInput('0x' + Number(action.VirtualKey || 0).toString(16).toUpperCase(), (value) => update('VirtualKey', parseInt(value.replace(/^0x/i, ''), 16) || 0))));
+        rows.push(attrField('修饰键(1=Alt 2=Ctrl 4=Shift)', numberInput(action.Modifiers ?? 0, (value) => update('Modifiers', value))));
+      } else if (action.Type === 'MouseScroll') {
+        rows.push(attrField('方向', selectInput([['Down', '向下'], ['Up', '向上']], action.Direction || 'Down', (value) => update('Direction', value))));
+        rows.push(attrField('格数', numberInput(action.Notches ?? 1, (value) => update('Notches', value))));
+      } else if (action.Type === 'FindColor') {
+        rows.push(attrField('目标颜色', textInput(action.TargetColor || '#FF0000', (value) => update('TargetColor', value))));
+        rows.push(attrField('容差', numberInput(action.Tolerance ?? 10, (value) => update('Tolerance', value))));
+        rows.push(attrField('超时(毫秒)', numberInput(action.TimeoutMs ?? 2000, (value) => update('TimeoutMs', value))));
+      } else if (action.Type === 'FindImage') {
+        rows.push(attrField('图片路径', textInput(action.ImagePath || '', (value) => update('ImagePath', value))));
+        rows.push(attrField('匹配阈值', numberInput(action.MatchThreshold ?? 0.8, (value) => update('MatchThreshold', value))));
+      } else if (['Log', 'If', 'ElseIf', 'While', 'Loop'].includes(action.Type)) {
+        rows.push(attrField('表达式', textInput(action.Expression || '', (value) => update('Expression', value))));
+      } else if (action.Type === 'SetVariable') {
+        rows.push(attrField('变量名', textInput(action.VarName || '', (value) => update('VarName', value))));
+        rows.push(attrField('表达式', textInput(action.Expression || '', (value) => update('Expression', value))));
+      } else if (action.Type === 'For') {
+        rows.push(attrField('变量名', textInput(action.VarName || '', (value) => update('VarName', value))));
+        rows.push(attrField('起始', textInput(action.ParamA || '', (value) => update('ParamA', value))));
+        rows.push(attrField('结束', textInput(action.ParamB || '', (value) => update('ParamB', value))));
+        rows.push(attrField('步长', textInput(action.ParamC || '1', (value) => update('ParamC', value))));
+      } else if (action.Type === 'ExecuteMacro') {
+        rows.push(attrField('目标宏', textInput(action.TargetMacroName || '', (value) => update('TargetMacroName', value))));
+      }
+      rows.forEach((pair) => { grid.appendChild(pair[0]); grid.appendChild(pair[1]); });
+    }
+
+    $('actionAdd').addEventListener('click', () => {
+      if (!state.selectedMacro) return;
+      state.selectedMacro.macro.Actions = state.selectedMacro.macro.Actions || [];
+      state.selectedMacro.macro.Actions.push(actionDefault('MouseClick'));
+      state.selectedAction = state.selectedMacro.macro.Actions.length - 1;
+      renderActionList(); renderActionAttrs();
     });
+    $('actionDelete').addEventListener('click', () => {
+      if (!state.selectedMacro || state.selectedAction < 0) return;
+      state.selectedMacro.macro.Actions.splice(state.selectedAction, 1);
+      state.selectedAction = Math.max(0, state.selectedAction - 1);
+      renderActionList(); renderActionAttrs();
+    });
+    function moveAction(delta) {
+      if (!state.selectedMacro || state.selectedAction < 0) return;
+      const actions = state.selectedMacro.macro.Actions;
+      const target = state.selectedAction + delta;
+      if (target < 0 || target >= actions.length) return;
+      const tmp = actions[state.selectedAction];
+      actions[state.selectedAction] = actions[target];
+      actions[target] = tmp;
+      state.selectedAction = target;
+      renderActionList();
+    }
+    $('actionUp').addEventListener('click', () => moveAction(-1));
+    $('actionDown').addEventListener('click', () => moveAction(1));
+
+    $('macroSave').addEventListener('click', async () => {
+      if (!state.selectedMacro) { $('saveHint').textContent = '先选择宏'; return; }
+      const macro = state.selectedMacro.macro;
+      macro.LoopEnabled = $('loopEnabled').checked;
+      macro.LoopCount = Number($('loopCount').value) || 0;
+      macro.LoopIntervalMs = Number($('loopIntervalMs').value) || 0;
+      try {
+        await invoke('save_macro_file', { path: state.selectedMacro.path, macroJson: macro });
+        $('saveHint').textContent = '已保存';
+        await loadMacros(true);
+      } catch (error) { $('saveHint').textContent = '保存失败：' + error; }
+    });
+
+    async function promptName(message, defaultValue) {
+      return window.prompt(message, defaultValue || '');
+    }
+    $('macroNew').addEventListener('click', async () => {
+      const name = await promptName('新宏名称', '新宏');
+      if (!name) return;
+      try { await invoke('create_macro', { name }); await loadMacros(); await selectMacro(name.trim()); }
+      catch (error) { $('macroMeta').textContent = '新建失败：' + error; }
+    });
+    $('macroCopy').addEventListener('click', async () => {
+      if (!state.selectedMacro) return;
+      const current = state.selectedMacro.macro.Name;
+      const name = await promptName('复制为', current + ' - 副本');
+      if (!name) return;
+      try {
+        await invoke('duplicate_macro', { name: current, newName: name });
+        await loadMacros(); await selectMacro(name.trim());
+      } catch (error) { $('macroMeta').textContent = '复制失败：' + error; }
+    });
+    $('macroRename').addEventListener('click', async () => {
+      if (!state.selectedMacro) return;
+      const current = state.selectedMacro.macro.Name;
+      const name = await promptName('重命名为', current);
+      if (!name || name.trim() === current) return;
+      try {
+        await invoke('rename_macro', { name: current, newName: name });
+        await loadMacros(); await selectMacro(name.trim());
+      } catch (error) { $('macroMeta').textContent = '重命名失败：' + error; }
+    });
+    $('macroDelete').addEventListener('click', async () => {
+      if (!state.selectedMacro) return;
+      if (!window.confirm('确定删除宏「' + state.selectedMacro.macro.Name + '」？')) return;
+      try {
+        await invoke('delete_macro', { name: state.selectedMacro.macro.Name });
+        state.selectedMacro = null; state.selectedAction = -1;
+        await loadMacros();
+        renderMacroDetail();
+      } catch (error) { $('macroMeta').textContent = '删除失败：' + error; }
+    });
+    $('macroRun').addEventListener('click', async () => {
+      const name = state.selectedMacro ? state.selectedMacro.macro.Name : (state.macros[0] || {}).name;
+      if (!name) { $('macroMeta').textContent = '没有可运行的宏'; return; }
+      try {
+        $('macroMeta').textContent = '运行中：' + name;
+        const result = await invoke('run_macro_cmd', { name });
+        state.lastRecorded = name;
+        $('macroMeta').textContent = '运行结束：' + (result.outcome || '') + ' · ' + ((result.reports || []).join('；') || '无输出');
+      } catch (error) { $('macroMeta').textContent = '运行失败：' + error; }
+    });
+
+    /* 脚本对话框 */
+    async function openScriptDialog() {
+      if (!state.selectedMacro) { $('macroMeta').textContent = '先选择宏'; return; }
+      try {
+        const result = await invoke('load_macro_as_script', { name: state.selectedMacro.macro.Name });
+        $('scriptText').value = result.text || '';
+        $('scriptError').textContent = '';
+        $('scriptDialog').classList.add('show');
+      } catch (error) { $('macroMeta').textContent = '打开脚本失败：' + error; }
+    }
+    $('actionScript').addEventListener('click', openScriptDialog);
+    $('scriptCancel').addEventListener('click', () => $('scriptDialog').classList.remove('show'));
+    $('scriptValidate').addEventListener('click', async () => {
+      try {
+        const result = await invoke('validate_script', { text: $('scriptText').value });
+        $('scriptError').textContent = result.ok ? '语法正确，共 ' + result.actions + ' 个动作' : (result.errors || []).join('\n');
+      } catch (error) { $('scriptError').textContent = '校验失败：' + error; }
+    });
+    $('scriptSave').addEventListener('click', async () => {
+      if (!state.selectedMacro) return;
+      try {
+        await invoke('save_script_to_macro', {
+          path: state.selectedMacro.path,
+          name: state.selectedMacro.macro.Name,
+          text: $('scriptText').value,
+        });
+        $('scriptDialog').classList.remove('show');
+        await selectMacro(state.selectedMacro.macro.Name);
+      } catch (error) { $('scriptError').textContent = '保存失败：' + error; }
+    });
+
+    /* ---------- 录制 ---------- */
+    function renderRecording(recording) {
+      state.recording = !!recording;
+      $('recordStart').disabled = state.recording;
+      $('recordStop').disabled = !state.recording;
+      $('recordState').textContent = state.recording ? '录制中…（按空格停止）' : '未录制';
+    }
+    function countdown(seconds, labelCallback) {
+      return new Promise((resolve) => {
+        let left = Math.max(0, Math.floor(seconds));
+        if (left === 0) { resolve(); return; }
+        labelCallback('倒计时 ' + left + ' 秒…');
+        const timer = setInterval(() => {
+          left -= 1;
+          if (left <= 0) { clearInterval(timer); resolve(); }
+          else labelCallback('倒计时 ' + left + ' 秒…');
+        }, 1000);
+      });
+    }
+    $('recordStart').addEventListener('click', async () => {
+      const seconds = Number($('recordCountdown').value) || 0;
+      $('recordStart').disabled = true;
+      await countdown(seconds, (text) => { $('recordState').textContent = text; });
+      try {
+        await saveSettings(true);
+        await invoke('start_recording');
+        renderRecording(true);
+        $('recordOutput').textContent = '录制中…';
+      } catch (error) {
+        renderRecording(false);
+        $('recordOutput').textContent = '开始录制失败：' + error;
+      }
+    });
+    $('recordStop').addEventListener('click', async () => {
+      try {
+        const result = await invoke('stop_recording');
+        renderRecording(false);
+        state.lastRecorded = result.name;
+        $('recordOutput').textContent = '已保存宏「' + result.name + '」（' + result.actions + ' 个动作）\n' + result.path;
+        $('replayHint').textContent = '刚录制：' + result.name;
+        await loadMacros();
+        await selectMacro(result.name);
+      } catch (error) {
+        renderRecording(false);
+        $('recordOutput').textContent = '停止录制失败：' + error;
+      }
+    });
+    $('replayLast').addEventListener('click', async () => {
+      if (!state.lastRecorded) { $('replayOutput').textContent = '还没有录制记录'; return; }
+      $('replayOutput').textContent = '回放中：' + state.lastRecorded;
+      try {
+        const result = await invoke('run_macro_cmd', { name: state.lastRecorded });
+        $('replayOutput').textContent = '回放结束：' + (result.outcome || '') + '\n' + ((result.reports || []).join('\n') || '无输出');
+      } catch (error) { $('replayOutput').textContent = '回放失败：' + error; }
+    });
+
+    /* ---------- 轮询 ---------- */
+    async function poll() {
+      try {
+        const status = await invoke('click_status');
+        renderClickStatus(status.running, status.count);
+        $('macroDot').classList.toggle('on', status.running);
+        $('macroRunState').textContent = status.running ? '运行中 · ' + status.count + ' 次' : '未运行';
+      } catch (e) {}
+      try {
+        const recording = await invoke('recording_status');
+        renderRecording(recording.recording);
+      } catch (e) {}
+      setTimeout(poll, 500);
+    }
+
+    /* ---------- 初始化 ---------- */
     (async () => {
       try {
-        const caps = await invoke('capabilities');
-        const info = await invoke('platform_info');
-        $('caps').textContent = `平台：${info.os}/${info.arch} · 会话：${caps.session} · 输入：${caps.input} · 录制：${caps.record} · 热键：${caps.hotkey} · 截图：${caps.screen}`;
-      } catch (e) {
-        $('caps').textContent = '平台能力读取失败：' + e;
+        await loadSettings();
+        await loadMacros();
+        poll();
+        $('settingsHint').textContent = '设置修改后自动保存';
+      } catch (error) {
+        document.body.innerHTML = '<div style="padding:40px;font-family:Segoe UI">初始化失败：' + error + '</div>';
       }
-      const saved = await invoke('load_settings');
-      if (saved && !saved.error) {
-        if (saved.intervalMs) $('interval').value = saved.intervalMs;
-        if (saved.limit !== undefined) $('limit').value = saved.limit;
-        if (saved.mode) $('mode').value = saved.mode;
-        if (saved.button) $('button').value = saved.button;
-        if (saved.jitterMs !== undefined) $('jitterMs').value = saved.jitterMs;
-        if (saved.jitterPx !== undefined) $('jitterPx').value = saved.jitterPx;
-        if (saved.theme) $('theme').value = saved.theme;
-        if (saved.topmost !== undefined) $('topmost').checked = saved.topmost;
-        if (saved.soundFeedback !== undefined) $('sound').checked = saved.soundFeedback;
-        if (saved.positionMode) $('positionMode').value = saved.positionMode;
-        if (saved.positionX !== undefined) $('posX').value = saved.positionX;
-        if (saved.positionY !== undefined) $('posY').value = saved.positionY;
-        if (saved.countdownSeconds !== undefined) $('countdownSeconds').value = saved.countdownSeconds;
-        if (saved.clickCountdown !== undefined) $('clickCountdown').checked = saved.clickCountdown;
-        if (saved.autoHideOnRun !== undefined) $('autoHide').checked = saved.autoHideOnRun;
-        if (saved.autoReplayAfterRecording !== undefined) $('autoReplay').checked = saved.autoReplayAfterRecording;
-      }
-      applyPreferences();
-      refreshMacros();
-      poll();
     })();
   </script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-

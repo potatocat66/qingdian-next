@@ -1,0 +1,7 @@
+   Compiling qingdian-desktop v0.1.0 (C:\Users\potato_cat\Documents\deepseek-harness\default-workspace\qingdian-next\apps\desktop)
+warning: linker stderr: D:/Dev/mingw64/mingw64/bin/../lib/gcc/x86_64-w64-mingw32/16.2.0/../../../../x86_64-w64-mingw32/bin/ld.exe: .rsrc merge failure: multiple non-default manifests
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+warning: `qingdian-desktop` (bin "qingdian-desktop") generated 1 warning
+    Finished `release` profile [optimized] target(s) in 24.25s

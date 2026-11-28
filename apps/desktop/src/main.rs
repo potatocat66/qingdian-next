@@ -42,6 +42,11 @@ struct AppSettings {
     click_countdown: bool,
     auto_hide_on_run: bool,
     auto_replay_after_recording: bool,
+    accent_color: String,
+    record_wheel: bool,
+    record_keys: bool,
+    record_mouse_move: bool,
+    simplify_recording: bool,
 }
 
 impl Default for AppSettings {
@@ -71,6 +76,11 @@ impl Default for AppSettings {
             click_countdown: false,
             auto_hide_on_run: false,
             auto_replay_after_recording: false,
+            accent_color: "#0F6CBD".into(),
+            record_wheel: true,
+            record_keys: true,
+            record_mouse_move: false,
+            simplify_recording: true,
         }
     }
 }
@@ -371,6 +381,16 @@ fn stop_recording_impl(state: &AppState) -> Result<serde_json::Value, String> {
         .map(|handle| handle.join().unwrap_or_default())
         .unwrap_or_default();
 
+    let recording_preferences = load_settings_from_disk();
+    let events: Vec<qingdian_platform::RecordedEvent> = events
+        .into_iter()
+        .filter(|event| match event {
+            qingdian_platform::RecordedEvent::Scroll { .. } => recording_preferences.record_wheel,
+            qingdian_platform::RecordedEvent::Key { .. } => recording_preferences.record_keys,
+            qingdian_platform::RecordedEvent::Move { .. } => recording_preferences.record_mouse_move,
+            qingdian_platform::RecordedEvent::Click { .. } => true,
+        })
+        .collect();
     let actions = qingdian_platform::to_actions(&events);
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -476,6 +496,11 @@ fn import_legacy_settings(path: String) -> Result<serde_json::Value, String> {
         click_countdown: legacy.click_countdown,
         auto_hide_on_run: legacy.auto_hide_on_run,
         auto_replay_after_recording: legacy.auto_replay_after_recording,
+        accent_color: legacy.accent_color.clone(),
+        record_wheel: legacy.record_wheel,
+        record_keys: legacy.record_keys,
+        record_mouse_move: legacy.record_mouse_move,
+        simplify_recording: legacy.simplify_recording,
     };
 
     let directory = data_dir();
@@ -650,6 +675,94 @@ fn get_cursor_position() -> serde_json::Value {
     }
 }
 
+fn find_macro_file(name: &str) -> Result<(std::path::PathBuf, qingdian_core::Macro), String> {
+    let entries = std::fs::read_dir(data_dir()).map_err(|error| error.to_string())?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+            continue;
+        }
+        if matches!(
+            path.file_name().and_then(|name| name.to_str()),
+            Some("settings.json") | Some("legacy_settings.json")
+        ) {
+            continue;
+        }
+        if let Ok(Some(macro_info)) = qingdian_core::load_file(&path) {
+            if macro_info.name == name {
+                return Ok((path, macro_info));
+            }
+        }
+    }
+    Err(format!("找不到宏：{}", name))
+}
+
+#[tauri::command]
+fn create_macro(name: String) -> Result<serde_json::Value, String> {
+    let mut macro_info = qingdian_core::Macro {
+        name: name.trim().to_string(),
+        ..qingdian_core::Macro::default()
+    };
+    if macro_info.name.is_empty() {
+        return Err("宏名称不能为空".to_string());
+    }
+    let mut click = qingdian_core::Action::new(qingdian_core::ActionKind::MouseClick);
+    click.operation = "Click".to_string();
+    click.position_mode = "Current".to_string();
+    macro_info.actions.push(click);
+    let path = qingdian_core::suggest_path(&data_dir(), &macro_info.name);
+    qingdian_core::save_file(&path, &macro_info).map_err(|error| error.to_string())?;
+    Ok(serde_json::json!({ "path": path.display().to_string(), "name": macro_info.name }))
+}
+
+#[tauri::command]
+fn delete_macro(name: String) -> Result<(), String> {
+    let (path, _) = find_macro_file(&name)?;
+    std::fs::remove_file(path).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn duplicate_macro(name: String, new_name: String) -> Result<serde_json::Value, String> {
+    let (_, mut macro_info) = find_macro_file(&name)?;
+    macro_info.name = new_name.trim().to_string();
+    macro_info.id = String::new();
+    let path = qingdian_core::suggest_path(&data_dir(), &macro_info.name);
+    qingdian_core::save_file(&path, &macro_info).map_err(|error| error.to_string())?;
+    Ok(serde_json::json!({ "path": path.display().to_string(), "name": macro_info.name }))
+}
+
+#[tauri::command]
+fn rename_macro(name: String, new_name: String) -> Result<serde_json::Value, String> {
+    let (old_path, mut macro_info) = find_macro_file(&name)?;
+    macro_info.name = new_name.trim().to_string();
+    let path = qingdian_core::suggest_path(&data_dir(), &macro_info.name);
+    qingdian_core::save_file(&path, &macro_info).map_err(|error| error.to_string())?;
+    std::fs::remove_file(old_path).ok();
+    Ok(serde_json::json!({ "path": path.display().to_string(), "name": macro_info.name }))
+}
+
+#[tauri::command]
+fn save_script_to_macro(path: String, name: String, text: String) -> Result<serde_json::Value, String> {
+    let parsed = qingdian_core::parse(&text);
+    if !parsed.ok() {
+        return Err(parsed.errors.join("；"));
+    }
+    let mut macro_info = if std::path::Path::new(&path).exists() {
+        qingdian_core::load_file(std::path::Path::new(&path))?.unwrap_or_default()
+    } else {
+        qingdian_core::Macro::default()
+    };
+    macro_info.name = name.trim().to_string();
+    macro_info.actions = parsed.actions;
+    qingdian_core::save_file(std::path::Path::new(&path), &macro_info)
+        .map_err(|error| error.to_string())?;
+    Ok(serde_json::json!({
+        "path": path,
+        "name": macro_info.name,
+        "actions": macro_info.actions.len(),
+    }))
+}
+
 #[tauri::command]
 fn load_settings() -> serde_json::Value {
     match serde_json::to_value(load_settings_from_disk()) {
@@ -742,6 +855,11 @@ fn main() {
             get_cursor_position,
             load_macro_for_edit,
             save_macro_file,
+            create_macro,
+            delete_macro,
+            duplicate_macro,
+            rename_macro,
+            save_script_to_macro,
             validate_script,
             load_macro_as_script,
             save_script_as_macro
@@ -886,6 +1004,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
