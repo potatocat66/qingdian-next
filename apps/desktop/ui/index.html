@@ -103,6 +103,16 @@
         </select>
       </div>
       <div class="row">
+        <span class="label">点击位置</span>
+        <select id="positionMode">
+          <option value="current">当前位置（跟随鼠标）</option>
+          <option value="fixed">固定坐标</option>
+        </select>
+        <input id="posX" type="number" value="0" style="width:90px" />
+        <input id="posY" type="number" value="0" style="width:90px" />
+        <button id="pickPos" class="secondary">拾取当前位置</button>
+        <span class="hint">固定坐标时每次点击都落到该点</span>
+      </div>      <div class="row">
         <span class="label">拟人化抖动</span>
         <input id="jitterMs" type="number" min="0" value="0" />
         <span class="hint">间隔 ±ms</span>
@@ -228,6 +238,9 @@ end</textarea>
           button: $('button').value,
           jitterMs: Number($('jitterMs').value) || 0,
           jitterPx: Number($('jitterPx').value) || 0,
+          positionMode: $('positionMode').value,
+          positionX: Number($('posX').value) || 0,
+          positionY: Number($('posY').value) || 0,
         });
       } catch (e) { $('output').textContent = '启动失败：' + e; }
     });
@@ -255,6 +268,9 @@ end</textarea>
       theme: $('theme').value,
       topmost: $('topmost').checked,
       soundFeedback: $('sound').checked,
+      positionMode: $('positionMode').value,
+      positionX: Number($('posX').value) || 0,
+      positionY: Number($('posY').value) || 0,
     });
 
     const applyTheme = () => {
@@ -273,7 +289,7 @@ end</textarea>
       applyPreferences();
     };
 
-    ['interval', 'limit', 'mode', 'button', 'jitterMs', 'jitterPx', 'theme', 'topmost', 'sound'].forEach((id) => {
+    ['interval', 'limit', 'mode', 'button', 'jitterMs', 'jitterPx', 'theme', 'topmost', 'sound', 'positionMode', 'posX', 'posY'].forEach((id) => {
       $(id).addEventListener('change', saveSettings);
     });
 
@@ -376,6 +392,16 @@ end</textarea>
         refreshMacros();
       } catch (error) { $('editOutput').textContent = '保存失败：' + error; }
     });
+    $('pickPos').addEventListener('click', async () => {
+      try {
+        const position = await invoke('get_cursor_position');
+        $('posX').value = position.x;
+        $('posY').value = position.y;
+        $('positionMode').value = 'fixed';
+        saveSettings();
+        $('output').textContent = '已拾取当前位置：(' + position.x + ', ' + position.y + ')，连点将固定在此点';
+      } catch (error) { $('output').textContent = '拾取失败：' + error; }
+    });
     $('validateBtn').addEventListener('click', async () => {
       try {
         const result = await invoke('validate_script', { text: $('script').value });
@@ -420,6 +446,9 @@ end</textarea>
         if (saved.theme) $('theme').value = saved.theme;
         if (saved.topmost !== undefined) $('topmost').checked = saved.topmost;
         if (saved.soundFeedback !== undefined) $('sound').checked = saved.soundFeedback;
+        if (saved.positionMode) $('positionMode').value = saved.positionMode;
+        if (saved.positionX !== undefined) $('posX').value = saved.positionX;
+        if (saved.positionY !== undefined) $('posY').value = saved.positionY;
       }
       applyPreferences();
       refreshMacros();
@@ -428,6 +457,7 @@ end</textarea>
   </script>
 </body>
 </html>
+
 
 
 

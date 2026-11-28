@@ -35,6 +35,9 @@ struct AppSettings {
     hotkey_click: u32,
     hotkey_macro: u32,
     hotkey_emergency: u32,
+    position_mode: String,
+    position_x: i32,
+    position_y: i32,
 }
 
 impl Default for AppSettings {
@@ -57,6 +60,9 @@ impl Default for AppSettings {
             hotkey_click: 0x77,
             hotkey_macro: 0x78,
             hotkey_emergency: 0x7B,
+            position_mode: "current".into(),
+            position_x: 0,
+            position_y: 0,
         }
     }
 }
@@ -126,6 +132,7 @@ fn parse_button(button: &str) -> MouseButton {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_config(
     interval_ms: u64,
     limit: u64,
@@ -133,6 +140,9 @@ fn build_config(
     button: &str,
     jitter_ms: u32,
     jitter_px: i32,
+    position_mode: &str,
+    position_x: i32,
+    position_y: i32,
 ) -> ClickConfig {
     ClickConfig {
         interval_ms: interval_ms.max(1),
@@ -141,7 +151,14 @@ fn build_config(
         mode: parse_mode(mode),
         jitter_ms,
         jitter_px,
-        position: ClickPosition::Current,
+        position: if position_mode.eq_ignore_ascii_case("fixed") {
+            ClickPosition::Fixed {
+                x: position_x,
+                y: position_y,
+            }
+        } else {
+            ClickPosition::Current
+        },
         ..ClickConfig::default()
     }
 }
@@ -214,8 +231,21 @@ fn start_click(
     button: String,
     jitter_ms: u32,
     jitter_px: i32,
+    position_mode: String,
+    position_x: i32,
+    position_y: i32,
 ) -> Result<String, String> {
-    let mut config = build_config(interval_ms, limit, &mode, &button, jitter_ms, jitter_px);
+    let mut config = build_config(
+        interval_ms,
+        limit,
+        &mode,
+        &button,
+        jitter_ms,
+        jitter_px,
+        &position_mode,
+        position_x,
+        position_y,
+    );
     config.beep = load_settings_from_disk().sound_feedback;
     start_click_impl(&state, config)?;
     Ok("started".to_string())
@@ -408,6 +438,9 @@ fn import_legacy_settings(path: String) -> Result<serde_json::Value, String> {
         hotkey_click: legacy.click_hotkey,
         hotkey_macro: legacy.macro_hotkey,
         hotkey_emergency: legacy.emergency_hotkey,
+        position_mode: "current".into(),
+        position_x: 0,
+        position_y: 0,
     };
 
     let directory = data_dir();
@@ -570,6 +603,19 @@ fn save_script_as_macro(name: String, text: String) -> Result<serde_json::Value,
 }
 
 #[tauri::command]
+fn get_cursor_position() -> serde_json::Value {
+    #[cfg(windows)]
+    {
+        let (x, y) = qingdian_platform::windows::cursor_position();
+        serde_json::json!({ "x": x, "y": y })
+    }
+    #[cfg(not(windows))]
+    {
+        serde_json::json!({ "x": 0, "y": 0 })
+    }
+}
+
+#[tauri::command]
 fn load_settings() -> serde_json::Value {
     match serde_json::to_value(load_settings_from_disk()) {
         Ok(value) => value,
@@ -658,6 +704,7 @@ fn main() {
             recording_status,
             import_legacy_settings,
             apply_preferences,
+            get_cursor_position,
             load_macro_for_edit,
             save_macro_file,
             validate_script,
@@ -804,6 +851,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
