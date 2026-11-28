@@ -157,12 +157,12 @@
     .swatches { display: flex; gap: 10px; align-items: center; }
     .swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
     .swatch.active { border-color: var(--text); }
-    .save-row {
-      position: sticky; bottom: 0; z-index: 30;
-      display: flex; align-items: center; gap: 12px;
-      padding: 12px 0 14px; margin-top: 4px;
-      background: linear-gradient(180deg, transparent, var(--bg) 26%);
+    .settings-footer {
+      display: none; align-items: center; gap: 12px; flex: none;
+      padding: 12px 24px; border-top: 1px solid var(--border);
+      background: var(--card); box-shadow: 0 -4px 18px rgba(0, 0, 0, .05);
     }
+    .settings-footer.show { display: flex; }
     #page-settings { padding-bottom: 10px; }
 
     /* 右键菜单 */
@@ -633,10 +633,6 @@
           <div class="output" id="legacyOutput">未导入。</div>
         </div>
 
-        <div class="save-row">
-          <button class="primary" id="saveSettingsBtn">保存设置</button>
-          <span class="hint" id="settingsHint"></span>
-        </div>
       </section>
 
       <!-- 录制回放页 -->
@@ -672,6 +668,13 @@
         </div>
       </section>
     </main>
+
+    <footer class="settings-footer" id="settingsFooter">
+      <button class="primary" id="saveSettingsBtn">保存设置</button>
+      <span class="hint" id="settingsHint">修改会自动保存，也可点此立即保存</span>
+      <span class="grow"></span>
+      <span class="hint">Ctrl+S 保存 · Ctrl+1~4 切换页签</span>
+    </footer>
   </div>
 
   <!-- 脚本对话框 -->
@@ -737,6 +740,8 @@
     function switchTab(name) {
       document.querySelectorAll('.tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.page === name));
       document.querySelectorAll('.page').forEach((page) => page.classList.toggle('active', page.id === 'page-' + name));
+      const footer = $('settingsFooter');
+      if (footer) footer.classList.toggle('show', name === 'settings');
     }
     document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => switchTab(tab.dataset.page)));
 
@@ -1583,6 +1588,7 @@
     /* ---------- 初始化 ---------- */
     (async () => {
       try {
+        switchTab('click');
         enhanceSelects();
         setInterval(() => { enhanceSelects(); syncDropdowns(); }, 400);
         await loadSettings();
@@ -1596,6 +1602,7 @@
   </script>
 </body>
 </html>
+
 
 
 
