@@ -18,6 +18,15 @@ cargo build -p qingdian-desktop
 > 注意：本会话沙箱内无法显示 GUI 窗口，需要你在真实桌面双击运行验证。
 > 首次运行会自动在 exe 同目录创建 `Data/`，可点「从旧版迁移」导入旧设置与宏。
 
+## 一键验证（`scripts/verify.ps1`，2026-11-28 实测 4/4 通过）
+
+```
+[PASS] cargo test --workspace      core 34 + platform 20 通过（2 项手动忽略）
+[PASS] Linux 交叉编译检查          x86_64-unknown-linux-gnu
+[PASS] 旧版数据兼容性              读取旧版部署 Data，宏数量 1、设置解析成功
+[PASS] 桌面端构建                  qingdian-desktop.exe（debug 259 MB）
+```
+
 ## 已完成并验证
 
 | 项目 | 证据 |
@@ -47,4 +56,5 @@ cargo build -p qingdian-desktop
 2. 允许后创建新仓库并启用 CI（三平台构建 + 模拟器/真机测试）
 3. 继续补齐 Wayland portal、Android JNI 找图、Linux 打包实测
 4. 全部通过后再讨论发布（发布前不推送、不打 tag、不建 Release）
+
 
