@@ -29,6 +29,7 @@ docs/             架构与迁移说明
 ## 当前状态
 
 - M0 骨架完成：`cargo check --workspace` / `cargo test --workspace` 通过（GNU 工具链验证）
+- M1 脚本引擎已移植：表达式解析/求值、if/elif/else、while/for/loop、break/continue、内置函数；**16 项 Rust 单测通过、0 警告**
 - 工具链说明见 `docs/TOOLCHAIN.md`；本地环境脚本 `scripts/dev-env.ps1`
 - MSVC 工具链待安装（提权被环境拦截），Windows Tauri 发布构建计划放到 CI
 
@@ -44,4 +45,5 @@ docs/             架构与迁移说明
 
 旧版 qingdian（WinUI）继续作为已发布版本存在；
 新版完成并经用户确认前，不创建 tag、不创建 Release、不推送发布说明。
+
 
