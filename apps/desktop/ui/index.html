@@ -80,7 +80,7 @@
     .card-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
     .card-desc { color: var(--muted); font-size: 12.5px; line-height: 1.6; }
     .card-row { display: flex; align-items: center; gap: 16px; }
-    .card-row .grow { flex: 1; }
+    .grow { flex: 1 1 auto; min-width: 0; }
     .card-row + .card-row { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
 
     input[type="number"], input[type="text"], select {
@@ -118,7 +118,8 @@
     .dot.on { background: #13A10E; box-shadow: 0 0 0 4px rgba(19,161,14,.15); }
     .status-text { font-size: 16px; font-weight: 600; }
     .status-sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
-    .status-card { display: flex; align-items: center; }
+    .status-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .status-card #clickToggle { margin-left: auto; }
 
     /* 宏页布局 */
     .macro-layout { display: grid; grid-template-columns: 320px 1fr; gap: 14px; align-items: start; }
@@ -1438,6 +1439,7 @@
   </script>
 </body>
 </html>
+
 
 
 
