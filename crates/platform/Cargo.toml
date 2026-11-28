@@ -1,0 +1,8 @@
+﻿[package]
+name = "qingdian-platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+qingdian-core = { path = "../core" }

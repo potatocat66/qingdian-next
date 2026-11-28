@@ -1,0 +1,47 @@
+﻿# 轻点 Next（跨平台重写，开发中，未发布）
+
+> 目标：Rust 核心 + Tauri 2，摆脱 WinUI/Windows App SDK。
+> 平台：Windows 完整、Linux 多后端（X11 / libei / uinput）、Android 无障碍服务。
+> iOS 不做（系统不允许全局输入注入）。
+> **在用户明确同意前不发布任何 Release。**
+
+## 仓库结构
+
+```
+crates/core/      跨平台核心：动作模型、脚本引擎、宏、配置
+crates/platform/  平台抽象 trait 与能力探测（不含具体实现）
+apps/desktop/     Tauri 2 桌面壳（Windows/Linux）+ 将来的 Android 工程
+docs/             架构与迁移说明
+```
+
+## 平台能力矩阵
+
+| 能力 | Windows | Linux X11 | Linux Wayland (libei) | Linux uinput | Android |
+|---|---|---|---|---|---|
+| 注入点击/按键 | SendInput | XTest | EIS | /dev/uinput | AccessibilityService |
+| 录制 | 低级钩子 | XRecord | 合成器支持决定 | evdev 读取 | 无障碍事件 |
+| 全局热键 | WH_KEYBOARD_LL | XGrabKey | GlobalShortcuts portal | 无 | 悬浮球/通知 |
+| 找图 | GDI | XGetImage | PipeWire portal | grim/portal | MediaProjection |
+| 降级行为 | — | — | 无 portal→uinput→只读 | 无权限→只读 | 未授权→提示开启 |
+
+运行时按 `XDG_SESSION_TYPE` + 可用能力逐项探测：**每项能力独立降级，不静默失败**。
+
+## 当前状态
+
+- M0 骨架完成：`cargo check --workspace` / `cargo test --workspace` 通过（GNU 工具链验证）
+- 工具链说明见 `docs/TOOLCHAIN.md`；本地环境脚本 `scripts/dev-env.ps1`
+- MSVC 工具链待安装（提权被环境拦截），Windows Tauri 发布构建计划放到 CI
+
+## 路线图
+
+- M0 骨架与核心模型（进行中）
+- M1 Windows 最小可用：连点 / 热键 / 托盘 / 脚本
+- M2 Linux X11 完整；Wayland(libei/uinput) 尽力；AppImage + deb
+- M3 Android 无障碍服务，侧载 APK
+- M4 旧版数据迁移（qingdian v1.3.0 的宏/设置 JSON 兼容）
+
+## 不发布策略
+
+旧版 qingdian（WinUI）继续作为已发布版本存在；
+新版完成并经用户确认前，不创建 tag、不创建 Release、不推送发布说明。
+
