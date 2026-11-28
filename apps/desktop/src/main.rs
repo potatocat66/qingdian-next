@@ -994,6 +994,37 @@ fn show_island(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn suspend_hotkeys(state: tauri::State<'_, AppState>) {
+    #[cfg(windows)]
+    if let Ok(mut guard) = state.hotkeys.lock() {
+        if let Some(manager) = guard.as_mut() {
+            let _ = manager.reset(&[]);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = state;
+}
+
+#[tauri::command]
+fn resume_hotkeys(state: tauri::State<'_, AppState>) {
+    #[cfg(windows)]
+    {
+        let settings = load_settings_from_disk();
+        if let Ok(mut guard) = state.hotkeys.lock() {
+            if let Some(manager) = guard.as_mut() {
+                let _ = manager.reset(&[
+                    settings.hotkey_click,
+                    settings.hotkey_macro,
+                    settings.hotkey_emergency,
+                ]);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = state;
+}
+
+#[tauri::command]
 fn load_settings() -> serde_json::Value {
     match serde_json::to_value(load_settings_from_disk()) {
         Ok(value) => value,
@@ -1141,6 +1172,8 @@ fn main() {
             quit_app,
             hide_island,
             show_island,
+            suspend_hotkeys,
+            resume_hotkeys,
             duplicate_macro,
             rename_macro,
             save_script_to_macro,
@@ -1312,6 +1345,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
