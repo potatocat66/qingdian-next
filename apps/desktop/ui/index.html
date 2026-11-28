@@ -192,9 +192,9 @@
           <div class="subtitle">轻量自动化 · Rust + Tauri 2 · 后台常驻</div>
         </div>
         <div class="hotkeys">
-          <span><b>F8</b>连点</span>
-          <span><b>F9</b>宏</span>
-          <span><b>F12</b>紧急停止</span>
+          <span><b id="hkClick">F8</b>连点</span>
+          <span><b id="hkMacro">F9</b>宏</span>
+          <span><b id="hkEmergency">F12</b>紧急停止</span>
         </div>
         <button class="emergency" id="emergencyBtn">紧急停止</button>
       </div>
@@ -508,6 +508,10 @@
             <label><input type="checkbox" id="topmost" /> 开</label>
           </div>
           <div class="card-row">
+            <div class="grow"><div class="card-title">灵动岛</div><div class="card-desc">悬浮在屏幕顶部的状态胶囊：显示连点/宏/录制状态，可一键紧急停止</div></div>
+            <label><input type="checkbox" id="islandEnabled" checked /> 显示</label>
+          </div>
+          <div class="card-row">
             <div class="grow"><div class="card-title">关闭窗口时隐藏到托盘</div><div class="card-desc">关闭按钮不退出程序，托盘可恢复或退出</div></div>
             <label><input type="checkbox" id="minimizeToTray" checked /> 开</label>
           </div>
@@ -654,6 +658,7 @@
       $('beepKind').value = String(s.beepKind ?? 64);
       $('topmost').checked = !!s.topmost;
       $('minimizeToTray').checked = s.minimizeToTray !== false;
+      $('islandEnabled').checked = s.islandEnabled !== false;
       $('recordCountdown').value = s.recordCountdown ? s.recordCountdown : 3;
       $('recordWheel').checked = s.recordWheel !== false;
       $('recordKeys').checked = s.recordKeys !== false;
@@ -680,6 +685,7 @@
         theme: $('theme').value,
         topmost: $('topmost').checked,
         minimizeToTray: $('minimizeToTray').checked,
+        islandEnabled: $('islandEnabled').checked,
         soundFeedback: $('soundFeedback').checked,
         beepKind: Number($('beepKind').value) || 64,
         positionMode: $('positionMode').value,
@@ -712,6 +718,9 @@
 
     function updateSummary() {
       $('sumHotkeys').textContent = [$('hotkeyClick').value, $('hotkeyMacro').value, $('hotkeyEmergency').value].join(' · ');
+      $('hkClick').textContent = $('hotkeyClick').value;
+      $('hkMacro').textContent = $('hotkeyMacro').value;
+      $('hkEmergency').textContent = $('hotkeyEmergency').value;
       const modeMap = { single: '单点', double: '双击', hold: '长按', alternate: '左右交替', burst: '连发' };
       $('sumClick').textContent = (modeMap[$('mode').value] || '单点') + ' · ' + $('interval').value + 'ms';
       $('sumTheme').textContent = ($('theme').value === 'dark' ? '深色' : $('theme').value === 'light' ? '浅色' : '跟随系统') + ' · ' + $('accentColor').value.toUpperCase();
@@ -754,6 +763,7 @@
     ['theme', 'accentColor', 'soundFeedback', 'beepKind', 'topmost', 'minimizeToTray', 'hotkeyClick', 'hotkeyMacro', 'hotkeyEmergency',
      'countdownSeconds', 'clickCountdown', 'recordCountdown', 'recordWheel', 'recordKeys', 'recordMove', 'simplifyRecording']
       .forEach((id) => $(id).addEventListener('change', () => {
+        if (id === 'islandEnabled') { invoke('set_island', { visible: $('islandEnabled').checked }).catch(() => {}); }
         applyAccent($('accentColor').value);
         applyTheme($('theme').value);
         renderSwatches();
@@ -1247,6 +1257,7 @@
   </script>
 </body>
 </html>
+
 
 
 

@@ -50,6 +50,7 @@ struct AppSettings {
     last_macro_name: String,
     minimize_to_tray: bool,
     beep_kind: i32,
+    island_enabled: bool,
 }
 
 impl Default for AppSettings {
@@ -87,6 +88,7 @@ impl Default for AppSettings {
             last_macro_name: String::new(),
             minimize_to_tray: true,
             beep_kind: 64,
+            island_enabled: true,
         }
     }
 }
@@ -521,6 +523,7 @@ fn import_legacy_settings(path: String) -> Result<serde_json::Value, String> {
         last_macro_name: legacy.last_macro_name.clone(),
         minimize_to_tray: legacy.minimize_to_tray,
         beep_kind: legacy.beep_kind,
+        island_enabled: true,
     };
 
     let directory = data_dir();
@@ -904,6 +907,54 @@ fn macro_status(state: tauri::State<'_, AppState>) -> serde_json::Value {
     })
 }
 
+fn create_island(app: &tauri::AppHandle) -> Result<tauri::WebviewWindow, String> {
+    if let Some(window) = app.get_webview_window("island") {
+        let _ = window.show();
+        return Ok(window);
+    }
+    let window = tauri::WebviewWindowBuilder::new(
+        app,
+        "island",
+        tauri::WebviewUrl::App("island.html".into()),
+    )
+    .title("轻点 · 灵动岛")
+    .inner_size(300.0, 60.0)
+    .resizable(false)
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .focused(false)
+    .shadow(false)
+    .visible(true)
+    .build()
+    .map_err(|error| error.to_string())?;
+
+    if let Ok(Some(monitor)) = window.current_monitor() {
+        let size = monitor.size();
+        let _ = window.set_position(tauri::PhysicalPosition::new(
+            ((size.width as i32) - 300) / 2,
+            10,
+        ));
+    }
+    Ok(window)
+}
+
+#[tauri::command]
+fn set_island(app: tauri::AppHandle, visible: bool) -> Result<(), String> {
+    if visible {
+        create_island(&app)?;
+    } else if let Some(window) = app.get_webview_window("island") {
+        let _ = window.hide();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn focus_main_window(app: tauri::AppHandle) {
+    show_main(&app);
+}
+
 #[tauri::command]
 fn load_settings() -> serde_json::Value {
     match serde_json::to_value(load_settings_from_disk()) {
@@ -1029,6 +1080,8 @@ fn main() {
             start_macro,
             stop_macro,
             macro_status,
+            set_island,
+            focus_main_window,
             duplicate_macro,
             rename_macro,
             save_script_to_macro,
@@ -1126,6 +1179,10 @@ fn main() {
                 });
             }
 
+            if load_settings_from_disk().island_enabled {
+                let _ = create_island(app.handle());
+            }
+
             // 恢复窗口状态与主题
             let saved_settings = load_settings_from_disk();
             if let Some(window) = app.get_webview_window("main") {
@@ -1196,6 +1253,8 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
+
 
 
 
