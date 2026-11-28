@@ -63,6 +63,20 @@ try {
         $detail = if ($exe) { "exe {0:N1} MB" -f ($exe.Length / 1MB) } else { 'exe 缺失' }
         Add-Result '桌面端构建' ($process4.ExitCode -eq 0) $detail
     }
+    # 5) CLI 构建与旧版数据检查
+    $log5 = Join-Path $root 'verify-cli.log'
+    $err5 = Join-Path $root 'verify-cli.err'
+    $process5 = Start-Process 'C:\Users\potato_cat\.cargo\bin\cargo.exe' `
+        -ArgumentList @('build', '-q', '-p', 'qingdian-cli') `
+        -NoNewWindow -Wait -PassThru -RedirectStandardOutput $log5 -RedirectStandardError $err5
+    if ($process5.ExitCode -eq 0 -and (Test-Path 'D:\Apps\winui-clicker\Data')) {
+        $cli = Join-Path $root 'target\debug\qingdian-cli.exe'
+        $cliOut = & $cli legacy 'D:\Apps\winui-clicker\Data' 2>&1
+        $cliExit = $LASTEXITCODE
+        Add-Result 'CLI 旧版数据检查' ($cliExit -eq 0) (($cliOut | Select-Object -First 1) -join '')
+    } else {
+        Add-Result 'CLI 旧版数据检查' $false 'CLI 构建失败或旧版目录不存在'
+    }
 }
 finally {
     Pop-Location
