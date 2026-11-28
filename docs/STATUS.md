@@ -39,7 +39,7 @@ cargo build -p qingdian-desktop
 | Wayland libei 绝对定位、portal 接入 | 未实现，已有能力探测与降级提示 |
 | Android 编译与真机测试 | 无 Android SDK；CI 已配置 assembleDebug |
 | Android 找图 JNI / 脚本运行 | 仅有设计文档与找色 Kotlin 实现 |
-| 旧版功能微调（点击音效、倒计时、窗口隐藏等） | 部分设置已迁移，行为待逐项对齐 |
+| 旧版功能微调（倒计时、窗口隐藏、点击音效细节） | 热键与音效已生效；其余部分设置已迁移，行为待逐项对齐 |
 
 ## 下一步建议
 
@@ -47,3 +47,4 @@ cargo build -p qingdian-desktop
 2. 允许后创建新仓库并启用 CI（三平台构建 + 模拟器/真机测试）
 3. 继续补齐 Wayland portal、Android JNI 找图、Linux 打包实测
 4. 全部通过后再讨论发布（发布前不推送、不打 tag、不建 Release）
+

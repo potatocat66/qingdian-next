@@ -32,6 +32,9 @@ struct AppSettings {
     window_y: i32,
     window_width: u32,
     window_height: u32,
+    hotkey_click: u32,
+    hotkey_macro: u32,
+    hotkey_emergency: u32,
 }
 
 impl Default for AppSettings {
@@ -51,6 +54,9 @@ impl Default for AppSettings {
             window_y: 0,
             window_width: 1000,
             window_height: 760,
+            hotkey_click: 0x77,
+            hotkey_macro: 0x78,
+            hotkey_emergency: 0x7B,
         }
     }
 }
@@ -209,7 +215,8 @@ fn start_click(
     jitter_ms: u32,
     jitter_px: i32,
 ) -> Result<String, String> {
-    let config = build_config(interval_ms, limit, &mode, &button, jitter_ms, jitter_px);
+    let mut config = build_config(interval_ms, limit, &mode, &button, jitter_ms, jitter_px);
+    config.beep = load_settings_from_disk().sound_feedback;
     start_click_impl(&state, config)?;
     Ok("started".to_string())
 }
@@ -398,6 +405,9 @@ fn import_legacy_settings(path: String) -> Result<serde_json::Value, String> {
         window_y: legacy.window_y,
         window_width: legacy.window_width.max(320) as u32,
         window_height: legacy.window_height.max(240) as u32,
+        hotkey_click: legacy.click_hotkey,
+        hotkey_macro: legacy.macro_hotkey,
+        hotkey_emergency: legacy.emergency_hotkey,
     };
 
     let directory = data_dir();
@@ -680,9 +690,10 @@ fn main() {
                 let mut manager = HotkeyManager::new().map_err(|error| {
                     Box::<dyn std::error::Error>::from(error)
                 })?;
-                let _ = manager.register(0x77, 0); // F8 开始/停止连点
-                let _ = manager.register(0x78, 0); // F9 开始/停止录制
-                let _ = manager.register(0x7B, 0); // F12 紧急停止
+                let hotkey_settings = load_settings_from_disk();
+                let _ = manager.register(hotkey_settings.hotkey_click, 0);
+                let _ = manager.register(hotkey_settings.hotkey_macro, 0);
+                let _ = manager.register(hotkey_settings.hotkey_emergency, 0);
                 if let Ok(mut guard) = state.hotkeys.lock() {
                     *guard = Some(manager);
                 }
@@ -697,31 +708,27 @@ fn main() {
                         .ok()
                         .and_then(|guard| guard.as_ref().and_then(|manager| manager.try_recv()));
                     if let Some(event) = event {
-                        match event.virtual_key {
-                            0x77 => {
-                                if is_running(&state) {
-                                    stop_click_impl(&state);
-                                } else {
-                                    let config = state
-                                        .config
-                                        .lock()
-                                        .map(|config| *config)
-                                        .unwrap_or_default();
-                                    let _ = start_click_impl(&state, config);
-                                }
-                            }
-                            0x7B => {
+                        let hotkeys = load_settings_from_disk();
+                        if event.virtual_key == hotkeys.hotkey_click {
+                            if is_running(&state) {
                                 stop_click_impl(&state);
+                            } else {
+                                let config = state
+                                    .config
+                                    .lock()
+                                    .map(|config| *config)
+                                    .unwrap_or_default();
+                                let _ = start_click_impl(&state, config);
+                            }
+                        } else if event.virtual_key == hotkeys.hotkey_emergency {
+                            stop_click_impl(&state);
+                            let _ = stop_recording_impl(&state);
+                        } else if event.virtual_key == hotkeys.hotkey_macro {
+                            if is_recording(&state) {
                                 let _ = stop_recording_impl(&state);
+                            } else {
+                                let _ = start_recording_impl(&state);
                             }
-                            0x78 => {
-                                if is_recording(&state) {
-                                    let _ = stop_recording_impl(&state);
-                                } else {
-                                    let _ = start_recording_impl(&state);
-                                }
-                            }
-                            _ => {}
                         }
                     }
                 });
@@ -797,6 +804,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 

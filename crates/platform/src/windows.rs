@@ -101,6 +101,12 @@ impl InputBackend for WindowsInput {
         send_mouse(0, 0, 0, MOUSEEVENTF_MIDDLEUP)?;
         Ok(())
     }
+
+    fn beep(&self) {
+        unsafe {
+            windows_sys::Win32::System::Diagnostics::Debug::Beep(880, 25);
+        }
+    }
 }
 
 fn send_mouse(dx: i32, dy: i32, data: u32, flags: u32) -> Result<(), String> {
@@ -347,6 +353,8 @@ mod tests {
         assert!(width > 0 && height > 0);
     }
 }
+
+
 
 
 

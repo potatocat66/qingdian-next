@@ -44,6 +44,8 @@ pub struct ClickConfig {
     pub burst_count: u32,
     pub burst_pause_ms: u64,
     pub position: ClickPosition,
+    /// 每次点击后播放提示音（由平台后端实现）。
+    pub beep: bool,
 }
 
 impl Default for ClickConfig {
@@ -60,6 +62,7 @@ impl Default for ClickConfig {
             burst_count: 5,
             burst_pause_ms: 1000,
             position: ClickPosition::Current,
+            beep: false,
         }
     }
 }
@@ -131,6 +134,9 @@ impl ClickEngine {
 
                     *clicks += 1;
                     count_flag.store(*clicks, Ordering::Relaxed);
+                    if config.beep {
+                        backend.beep();
+                    }
                     true
                 };
 
@@ -352,4 +358,5 @@ mod tests {
         assert_eq!(counter.load(Ordering::Relaxed), 3);
     }
 }
+
 
