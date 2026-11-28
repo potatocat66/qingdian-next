@@ -129,7 +129,13 @@
         <label class="hint"><input id="topmost" type="checkbox" /> 窗口置顶</label>
         <label class="hint"><input id="sound" type="checkbox" checked /> 声音反馈</label>
       </div>
-      <div class="row status-bar">
+      <div class="row">
+        <span class="label">运行行为</span>
+        <label class="hint"><input id="clickCountdown" type="checkbox" /> 启动倒计时</label>
+        <input id="countdownSeconds" type="number" min="0" max="10" value="2" style="width:70px" />
+        <span class="hint">秒</span>
+        <label class="hint"><input id="autoHide" type="checkbox" /> 开始连点时隐藏窗口</label>
+      </div>      <div class="row status-bar">
         <button id="startBtn">开始连点（F8）</button>
         <button id="stopBtn" class="secondary">停止（F12）</button>
         <span class="dot" id="dot"></span>
@@ -271,6 +277,9 @@ end</textarea>
       positionMode: $('positionMode').value,
       positionX: Number($('posX').value) || 0,
       positionY: Number($('posY').value) || 0,
+      countdownSeconds: Number($('countdownSeconds').value) || 0,
+      clickCountdown: $('clickCountdown').checked,
+      autoHideOnRun: $('autoHide').checked,
     });
 
     const applyTheme = () => {
@@ -289,7 +298,7 @@ end</textarea>
       applyPreferences();
     };
 
-    ['interval', 'limit', 'mode', 'button', 'jitterMs', 'jitterPx', 'theme', 'topmost', 'sound', 'positionMode', 'posX', 'posY'].forEach((id) => {
+    ['interval', 'limit', 'mode', 'button', 'jitterMs', 'jitterPx', 'theme', 'topmost', 'sound', 'positionMode', 'posX', 'posY', 'clickCountdown', 'countdownSeconds', 'autoHide'].forEach((id) => {
       $(id).addEventListener('change', saveSettings);
     });
 
@@ -449,6 +458,9 @@ end</textarea>
         if (saved.positionMode) $('positionMode').value = saved.positionMode;
         if (saved.positionX !== undefined) $('posX').value = saved.positionX;
         if (saved.positionY !== undefined) $('posY').value = saved.positionY;
+        if (saved.countdownSeconds !== undefined) $('countdownSeconds').value = saved.countdownSeconds;
+        if (saved.clickCountdown !== undefined) $('clickCountdown').checked = saved.clickCountdown;
+        if (saved.autoHideOnRun !== undefined) $('autoHide').checked = saved.autoHideOnRun;
       }
       applyPreferences();
       refreshMacros();
@@ -457,6 +469,7 @@ end</textarea>
   </script>
 </body>
 </html>
+
 
 
 

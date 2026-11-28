@@ -38,6 +38,10 @@ struct AppSettings {
     position_mode: String,
     position_x: i32,
     position_y: i32,
+    countdown_seconds: i32,
+    click_countdown: bool,
+    auto_hide_on_run: bool,
+    auto_replay_after_recording: bool,
 }
 
 impl Default for AppSettings {
@@ -63,6 +67,10 @@ impl Default for AppSettings {
             position_mode: "current".into(),
             position_x: 0,
             position_y: 0,
+            countdown_seconds: 2,
+            click_countdown: false,
+            auto_hide_on_run: false,
+            auto_replay_after_recording: false,
         }
     }
 }
@@ -224,6 +232,7 @@ fn platform_info() -> serde_json::Value {
 #[allow(clippy::too_many_arguments)]
 #[tauri::command]
 fn start_click(
+    app: tauri::AppHandle,
     state: tauri::State<'_, AppState>,
     interval_ms: u64,
     limit: u64,
@@ -235,6 +244,15 @@ fn start_click(
     position_x: i32,
     position_y: i32,
 ) -> Result<String, String> {
+    let preferences = load_settings_from_disk();
+    if preferences.click_countdown && preferences.countdown_seconds > 0 {
+        thread::sleep(Duration::from_secs(preferences.countdown_seconds.min(10) as u64));
+    }
+    if preferences.auto_hide_on_run {
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.hide();
+        }
+    }
     let mut config = build_config(
         interval_ms,
         limit,
@@ -252,8 +270,11 @@ fn start_click(
 }
 
 #[tauri::command]
-fn stop_click(state: tauri::State<'_, AppState>) -> String {
+fn stop_click(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> String {
     stop_click_impl(&state);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+    }
     "stopped".to_string()
 }
 
@@ -441,6 +462,10 @@ fn import_legacy_settings(path: String) -> Result<serde_json::Value, String> {
         position_mode: "current".into(),
         position_x: 0,
         position_y: 0,
+        countdown_seconds: legacy.macro_countdown_seconds,
+        click_countdown: legacy.click_countdown,
+        auto_hide_on_run: legacy.auto_hide_on_run,
+        auto_replay_after_recording: legacy.auto_replay_after_recording,
     };
 
     let directory = data_dir();
@@ -851,6 +876,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
