@@ -58,6 +58,13 @@
       border-radius: 5px; padding: 2px 7px; font-size: 12px; margin-right: 4px;
     }
     .caps { color: #777; font-size: 12px; word-break: break-all; }
+    body.dark { background: #1b1b1b; color: #e8e8e8; }
+    body.dark .card { background: #262626; border-color: #3a3a3a; }
+    body.dark input, body.dark select, body.dark textarea { background: #333; color: #eee; border-color: #4a4a4a; }
+    body.dark button.secondary { background: #3a3a3a; color: #eee; }
+    body.dark kbd { background: #3a3a3a; border-color: #555; color: #eee; }
+    body.dark .hint, body.dark .sub, body.dark .caps { color: #9a9a9a; }
+    body.dark .row + .row { border-top-color: #333; }
   </style>
 </head>
 <body>
@@ -101,6 +108,16 @@
         <span class="hint">间隔 ±ms</span>
         <input id="jitterPx" type="number" min="0" value="0" />
         <span class="hint">落点 ±px（0 关闭）</span>
+      </div>
+      <div class="row">
+        <span class="label">外观</span>
+        <select id="theme">
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+          <option value="system">跟随系统</option>
+        </select>
+        <label class="hint"><input id="topmost" type="checkbox" /> 窗口置顶</label>
+        <label class="hint"><input id="sound" type="checkbox" checked /> 声音反馈</label>
       </div>
       <div class="row status-bar">
         <button id="startBtn">开始连点（F8）</button>
@@ -217,10 +234,25 @@ end</textarea>
       jitterMs: Number($('jitterMs').value) || 0,
       jitterPx: Number($('jitterPx').value) || 0,
       language: 'zh',
+      theme: $('theme').value,
+      topmost: $('topmost').checked,
+      soundFeedback: $('sound').checked,
     });
+
+    const applyTheme = () => {
+      const theme = $('theme').value;
+      const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.body.classList.toggle('dark', dark);
+    };
+
+    const applyPreferences = () => {
+      applyTheme();
+      invoke('apply_preferences', { theme: $('theme').value, topmost: $('topmost').checked }).catch(() => {});
+    };
 
     const saveSettings = () => {
       invoke('save_settings', { settings: collectSettings() }).catch(() => {});
+      applyPreferences();
     };
 
     ['interval', 'limit', 'mode', 'button', 'jitterMs', 'jitterPx'].forEach((id) => {
@@ -276,13 +308,18 @@ end</textarea>
         if (saved.button) $('button').value = saved.button;
         if (saved.jitterMs !== undefined) $('jitterMs').value = saved.jitterMs;
         if (saved.jitterPx !== undefined) $('jitterPx').value = saved.jitterPx;
+        if (saved.theme) $('theme').value = saved.theme;
+        if (saved.topmost !== undefined) $('topmost').checked = saved.topmost;
+        if (saved.soundFeedback !== undefined) $('sound').checked = saved.soundFeedback;
       }
+      applyPreferences();
       refreshMacros();
       poll();
     })();
   </script>
 </body>
 </html>
+
 
 
 

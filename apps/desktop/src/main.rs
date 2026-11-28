@@ -25,6 +25,13 @@ struct AppSettings {
     jitter_ms: u32,
     jitter_px: i32,
     language: String,
+    theme: String,
+    topmost: bool,
+    sound_feedback: bool,
+    window_x: i32,
+    window_y: i32,
+    window_width: u32,
+    window_height: u32,
 }
 
 impl Default for AppSettings {
@@ -37,6 +44,13 @@ impl Default for AppSettings {
             jitter_ms: 0,
             jitter_px: 0,
             language: "zh".into(),
+            theme: "light".into(),
+            topmost: false,
+            sound_feedback: true,
+            window_x: 0,
+            window_y: 0,
+            window_width: 1000,
+            window_height: 760,
         }
     }
 }
@@ -377,6 +391,13 @@ fn import_legacy_settings(path: String) -> Result<serde_json::Value, String> {
         jitter_ms: legacy.click_jitter_ms.max(0) as u32,
         jitter_px: legacy.click_jitter_px,
         language: legacy.language.clone(),
+        theme: legacy.theme.to_ascii_lowercase(),
+        topmost: legacy.topmost,
+        sound_feedback: legacy.sound_feedback,
+        window_x: legacy.window_x,
+        window_y: legacy.window_y,
+        window_width: legacy.window_width.max(320) as u32,
+        window_height: legacy.window_height.max(240) as u32,
     };
 
     let directory = data_dir();
@@ -417,6 +438,22 @@ fn import_legacy_settings(path: String) -> Result<serde_json::Value, String> {
             serde_json::json!({ "label": label, "virtualKey": virtual_key, "modifiers": modifiers })
         }).collect::<Vec<_>>(),
     }))
+}
+
+#[tauri::command]
+fn apply_preferences(app: tauri::AppHandle, theme: String, topmost: bool) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("main") {
+        let target = match theme.to_ascii_lowercase().as_str() {
+            "dark" => Some(tauri::Theme::Dark),
+            "light" => Some(tauri::Theme::Light),
+            _ => None,
+        };
+        window.set_theme(target).map_err(|error| error.to_string())?;
+        window
+            .set_always_on_top(topmost)
+            .map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -506,11 +543,25 @@ fn main() {
             start_recording,
             stop_recording,
             recording_status,
-            import_legacy_settings
+            import_legacy_settings,
+            apply_preferences
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
+                // 关闭前保存窗口位置与尺寸
+                if let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size()) {
+                    let mut settings = load_settings_from_disk();
+                    settings.window_x = position.x;
+                    settings.window_y = position.y;
+                    settings.window_width = size.width;
+                    settings.window_height = size.height;
+                    let directory = data_dir();
+                    let _ = std::fs::create_dir_all(&directory);
+                    if let Ok(text) = serde_json::to_string_pretty(&settings) {
+                        let _ = std::fs::write(settings_path(), text);
+                    }
+                }
                 let _ = window.hide();
             }
         })
@@ -568,6 +619,27 @@ fn main() {
                 });
             }
 
+            // 恢复窗口状态与主题
+            let saved_settings = load_settings_from_disk();
+            if let Some(window) = app.get_webview_window("main") {
+                if saved_settings.window_x != 0 || saved_settings.window_y != 0 {
+                    let _ = window.set_position(tauri::PhysicalPosition::new(
+                        saved_settings.window_x,
+                        saved_settings.window_y,
+                    ));
+                }
+                let _ = window.set_size(tauri::PhysicalSize::new(
+                    saved_settings.window_width.max(320),
+                    saved_settings.window_height.max(240),
+                ));
+                let theme = match saved_settings.theme.to_ascii_lowercase().as_str() {
+                    "dark" => Some(tauri::Theme::Dark),
+                    "light" => Some(tauri::Theme::Light),
+                    _ => None,
+                };
+                let _ = window.set_theme(theme);
+                let _ = window.set_always_on_top(saved_settings.topmost);
+            }
             // 托盘：显示 / 开始连点 / 停止 / 退出
             let show_item = MenuItem::with_id(app, "show", "显示主窗口", true, None::<&str>)?;
             let start_item = MenuItem::with_id(app, "start", "开始/停止连点", true, None::<&str>)?;
@@ -617,6 +689,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
