@@ -49,6 +49,7 @@ struct AppSettings {
     simplify_recording: bool,
     last_macro_name: String,
     minimize_to_tray: bool,
+    beep_kind: i32,
 }
 
 impl Default for AppSettings {
@@ -85,6 +86,7 @@ impl Default for AppSettings {
             simplify_recording: true,
             last_macro_name: String::new(),
             minimize_to_tray: true,
+            beep_kind: 64,
         }
     }
 }
@@ -284,7 +286,9 @@ fn start_click(
         position_x,
         position_y,
     );
-    config.beep = load_settings_from_disk().sound_feedback;
+    let sound = load_settings_from_disk();
+    config.beep = sound.sound_feedback;
+    config.beep_kind = sound.beep_kind.max(0) as u32;
     start_click_impl(&state, config)?;
     Ok("started".to_string())
 }
@@ -401,7 +405,10 @@ fn stop_recording_impl(state: &AppState) -> Result<serde_json::Value, String> {
             qingdian_platform::RecordedEvent::Click { .. } => true,
         })
         .collect();
-    let actions = qingdian_platform::to_actions(&events);
+    let actions = qingdian_platform::to_actions_with_moves(
+        &events,
+        recording_preferences.record_mouse_move && !recording_preferences.simplify_recording,
+    );
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|duration| duration.as_secs())
@@ -513,6 +520,7 @@ fn import_legacy_settings(path: String) -> Result<serde_json::Value, String> {
         simplify_recording: legacy.simplify_recording,
         last_macro_name: legacy.last_macro_name.clone(),
         minimize_to_tray: legacy.minimize_to_tray,
+        beep_kind: legacy.beep_kind,
     };
 
     let directory = data_dir();
@@ -780,7 +788,7 @@ fn load_named_macro(name: &str) -> Result<qingdian_core::Macro, String> {
     Ok(macro_info)
 }
 
-fn start_macro_impl(state: &AppState, name: &str) -> Result<(), String> {
+fn start_macro_impl(state: &AppState, name: &str, hide_window: bool) -> Result<(), String> {
     if state.macro_running.load(std::sync::atomic::Ordering::Relaxed) {
         return Err("宏已在运行".to_string());
     }
@@ -803,8 +811,17 @@ fn start_macro_impl(state: &AppState, name: &str) -> Result<(), String> {
     let loop_count = macro_info.loop_count.max(0) as u64;
     let loop_interval = macro_info.loop_interval_ms.max(0) as u64;
     let actions = macro_info.actions.clone();
+    let countdown_seconds = load_settings_from_disk().countdown_seconds.max(0) as u64;
+    let _ = hide_window;
 
     std::thread::spawn(move || {
+        if countdown_seconds > 0 {
+            std::thread::sleep(std::time::Duration::from_secs(countdown_seconds.min(10)));
+        }
+        if stop.load(std::sync::atomic::Ordering::Relaxed) {
+            running.store(false, std::sync::atomic::Ordering::Relaxed);
+            return;
+        }
         let mut round: u64 = 0;
         loop {
             if stop.load(std::sync::atomic::Ordering::Relaxed) {
@@ -839,7 +856,11 @@ fn stop_macro_impl(state: &AppState) {
 }
 
 #[tauri::command]
-fn start_macro(state: tauri::State<'_, AppState>, name: String) -> Result<(), String> {
+fn start_macro(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    name: String,
+) -> Result<(), String> {
     #[cfg(windows)]
     {
         if let Ok(mut settings) = Mutex::new(load_settings_from_disk()).lock().map(|guard| guard.clone()).map_err(|_| "锁失败".to_string()) {
@@ -850,7 +871,13 @@ fn start_macro(state: tauri::State<'_, AppState>, name: String) -> Result<(), St
                 let _ = std::fs::write(settings_path(), text);
             }
         }
-        start_macro_impl(&state, &name)
+        let preferences = load_settings_from_disk();
+        if preferences.auto_hide_on_run {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.hide();
+            }
+        }
+        start_macro_impl(&state, &name, preferences.auto_hide_on_run)
     }
     #[cfg(not(windows))]
     {
@@ -860,9 +887,12 @@ fn start_macro(state: tauri::State<'_, AppState>, name: String) -> Result<(), St
 }
 
 #[tauri::command]
-fn stop_macro(state: tauri::State<'_, AppState>) -> String {
+fn stop_macro(app: tauri::AppHandle, state: tauri::State<'_, AppState>) -> String {
     #[cfg(windows)]
     stop_macro_impl(&state);
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+    }
     "stopped".to_string()
 }
 
@@ -941,6 +971,10 @@ fn run_macro_cmd(name: String) -> serde_json::Value {
 
     #[cfg(windows)]
     {
+        let preferences = load_settings_from_disk();
+        if preferences.countdown_seconds > 0 {
+            thread::sleep(Duration::from_secs(preferences.countdown_seconds.min(10) as u64));
+        }
         let mut actions = macro_info.actions.clone();
         actions.sort_by_key(|action| action.order);
         let mut host = qingdian_platform::runner::WindowsHost::default();
@@ -1078,7 +1112,13 @@ fn main() {
                                     Some(settings.last_macro_name.clone())
                                 };
                                 if let Some(name) = name {
-                                    let _ = start_macro_impl(&state, &name);
+                                    let preferences = load_settings_from_disk();
+                                    if preferences.auto_hide_on_run {
+                                        if let Some(window) = handle.get_webview_window("main") {
+                                            let _ = window.hide();
+                                        }
+                                    }
+                                    let _ = start_macro_impl(&state, &name, preferences.auto_hide_on_run);
                                 }
                             }
                         }
@@ -1156,6 +1196,9 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
+
+
 
 
 

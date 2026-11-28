@@ -52,7 +52,7 @@ impl Capabilities {
 }
 
 pub use clicker::{ClickConfig, ClickEngine, ClickMode, ClickPosition, ClickSnapshot};
-pub use record::{to_actions, RecordedEvent, RecorderState, Sample};
+pub use record::{to_actions, to_actions_with_moves, RecordedEvent, RecorderState, Sample};
 pub use session::{current_os, detect_from, detect_session};
 
 pub trait InputBackend: Send {
@@ -65,8 +65,8 @@ pub trait InputBackend: Send {
     fn button_up(&self, button: qingdian_core::MouseButton) -> Result<(), String>;
     fn release_all(&self) -> Result<(), String>;
 
-    /// 可选音效反馈（默认无操作）。
-    fn beep(&self) {}
+    /// 可选音效反馈（默认无操作）。kind 对应旧版 BeepKind 设置。
+    fn beep(&self, _kind: u32) {}
 }
 
 pub trait ScreenBackend {
@@ -90,6 +90,8 @@ pub trait HotkeyBackend {
     fn register(&mut self, id: u32, key: u32) -> Result<(), String>;
     fn unregister(&mut self, id: u32);
 }
+
+
 
 
 

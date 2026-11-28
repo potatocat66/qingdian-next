@@ -102,9 +102,15 @@ impl InputBackend for WindowsInput {
         Ok(())
     }
 
-    fn beep(&self) {
+    fn beep(&self, kind: u32) {
+        let frequency = match kind {
+            16 => 620,
+            32 => 760,
+            48 => 1020,
+            _ => 880,
+        };
         unsafe {
-            windows_sys::Win32::System::Diagnostics::Debug::Beep(880, 25);
+            windows_sys::Win32::System::Diagnostics::Debug::Beep(frequency, 25);
         }
     }
 }
@@ -385,4 +391,5 @@ mod integration_tests {
         panic!("连点未在预期时间内停止");
     }
 }
+
 

@@ -496,6 +496,12 @@
           <div class="card-row">
             <div class="grow"><div class="card-title">声音反馈</div><div class="card-desc">点击时播放轻提示音</div></div>
             <label><input type="checkbox" id="soundFeedback" checked /> 开</label>
+            <select id="beepKind" style="min-width:130px">
+              <option value="64">清脆</option>
+              <option value="32">标准</option>
+              <option value="48">明亮</option>
+              <option value="16">低沉</option>
+            </select>
           </div>
           <div class="card-row">
             <div class="grow"><div class="card-title">窗口置顶</div><div class="card-desc">保持轻点窗口在其他窗口之上</div></div>
@@ -645,6 +651,7 @@
       $('theme').value = s.theme || 'light';
       $('accentColor').value = s.accentColor || '#0F6CBD';
       $('soundFeedback').checked = s.soundFeedback !== false;
+      $('beepKind').value = String(s.beepKind ?? 64);
       $('topmost').checked = !!s.topmost;
       $('minimizeToTray').checked = s.minimizeToTray !== false;
       $('recordCountdown').value = s.recordCountdown ? s.recordCountdown : 3;
@@ -674,6 +681,7 @@
         topmost: $('topmost').checked,
         minimizeToTray: $('minimizeToTray').checked,
         soundFeedback: $('soundFeedback').checked,
+        beepKind: Number($('beepKind').value) || 64,
         positionMode: $('positionMode').value,
         positionX: Number($('posX').value) || 0,
         positionY: Number($('posY').value) || 0,
@@ -743,7 +751,7 @@
         $('clickSub').textContent = '已拾取坐标 (' + position.x + ', ' + position.y + ')';
       } catch (error) { $('clickSub').textContent = '拾取失败：' + error; }
     });
-    ['theme', 'accentColor', 'soundFeedback', 'topmost', 'minimizeToTray', 'hotkeyClick', 'hotkeyMacro', 'hotkeyEmergency',
+    ['theme', 'accentColor', 'soundFeedback', 'beepKind', 'topmost', 'minimizeToTray', 'hotkeyClick', 'hotkeyMacro', 'hotkeyEmergency',
      'countdownSeconds', 'clickCountdown', 'recordCountdown', 'recordWheel', 'recordKeys', 'recordMove', 'simplifyRecording']
       .forEach((id) => $(id).addEventListener('change', () => {
         applyAccent($('accentColor').value);
@@ -1239,5 +1247,6 @@
   </script>
 </body>
 </html>
+
 
 

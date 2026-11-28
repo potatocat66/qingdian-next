@@ -1,4 +1,4 @@
-//! 录制状态机（平台无关）：把输入快照序列变成录制事件。
+﻿//! 录制状态机（平台无关）：把输入快照序列变成录制事件。
 //!
 //! 各平台只需要定期采集 `Sample`（光标位置、按键状态、按下键集合），
 //! 由 `RecorderState` 做去重与组合键判定，保证录制逻辑只有一份实现。
@@ -198,6 +198,11 @@ impl RecorderState {
 
 /// 把录制事件转换成动作（坐标绝对定位；移动轨迹默认丢弃）。
 pub fn to_actions(events: &[RecordedEvent]) -> Vec<Action> {
+    to_actions_with_moves(events, false)
+}
+
+/// 转换录制事件；`include_moves` 为真时把移动轨迹转成 MoveTo 动作。
+pub fn to_actions_with_moves(events: &[RecordedEvent], include_moves: bool) -> Vec<Action> {
     let mut actions = Vec::new();
     for event in events {
         match *event {
@@ -231,8 +236,17 @@ pub fn to_actions(events: &[RecordedEvent]) -> Vec<Action> {
                 action.modifiers = modifiers;
                 actions.push(action);
             }
-            RecordedEvent::Move { .. } => {
-                // 轨迹不入动作序列（避免宏变成几千个移动动作）
+            RecordedEvent::Move { x, y } => {
+                if include_moves {
+                    let mut action = Action::new(ActionKind::MouseClick);
+                    action.operation = "MoveTo".to_string();
+                    action.position_mode = "Absolute".to_string();
+                    action.x = x;
+                    action.y = y;
+                    action.param_a = x.to_string();
+                    action.param_b = y.to_string();
+                    actions.push(action);
+                }
             }
         }
     }
@@ -330,3 +344,4 @@ mod tests {
         }
     }
 }
+
