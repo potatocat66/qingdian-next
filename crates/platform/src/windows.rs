@@ -1,6 +1,8 @@
-﻿//! Windows 平台实现：输入注入、光标、屏幕尺寸、GDI 截图、找色。
+﻿//! Windows 平台实现：输入注入、光标、屏幕尺寸、GDI 截图、找色、录制。
 
 #![cfg(windows)]
+
+pub mod record;
 
 use crate::{BackendKind, Capabilities, InputBackend, ScreenBackend, SessionKind};
 use qingdian_core::MouseButton;
@@ -344,4 +346,6 @@ mod tests {
         assert!(width > 0 && height > 0);
     }
 }
+
+
 

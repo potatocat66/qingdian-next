@@ -116,6 +116,15 @@
 
     <div class="card">
       <div class="row" style="border:0">
+        <span class="label" style="width:auto;font-weight:600">录制</span>
+        <button id="startRecBtn">开始录制</button>
+        <button id="stopRecBtn" class="secondary" disabled>停止并保存</button>
+        <span class="hint" id="recHint">录制点击/按键/移动，停止后保存为宏</span>
+      </div>
+      <pre id="recOutput">尚未录制。</pre>
+    </div>
+    <div class="card">
+      <div class="row" style="border:0">
         <span class="label" style="width:auto;font-weight:600">宏</span>
         <button id="refreshMacros" class="secondary">刷新</button>
         <select id="macroList" style="width:300px"></select>
@@ -161,6 +170,7 @@ end</textarea>
       try {
         const s = await invoke('click_status');
         setStatus(s.running, s.count);
+        if (window.__refreshRecording) await window.__refreshRecording();
       } catch (e) { /* 忽略轮询错误 */ }
       setTimeout(poll, 500);
     };
@@ -264,4 +274,5 @@ end</textarea>
   </script>
 </body>
 </html>
+
 

@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -59,12 +59,20 @@ fn load_settings_from_disk() -> AppSettings {
         .unwrap_or_default()
 }
 
+#[cfg(windows)]
+struct RecordingSession {
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    handle: Option<std::thread::JoinHandle<Vec<qingdian_platform::RecordedEvent>>>,
+}
+
 /// 应用共享状态。
 struct AppState {
     clicker: Arc<Mutex<Option<ClickEngine>>>,
     config: Arc<Mutex<ClickConfig>>,
     #[cfg(windows)]
     hotkeys: Arc<Mutex<Option<HotkeyManager>>>,
+    #[cfg(windows)]
+    recording: Arc<Mutex<Option<RecordingSession>>>,
 }
 
 impl Default for AppState {
@@ -74,6 +82,8 @@ impl Default for AppState {
             config: Arc::new(Mutex::new(ClickConfig::default())),
             #[cfg(windows)]
             hotkeys: Arc::new(Mutex::new(None)),
+            #[cfg(windows)]
+            recording: Arc::new(Mutex::new(None)),
         }
     }
 }
@@ -244,6 +254,107 @@ fn capabilities() -> serde_json::Value {
     }
 }
 
+#[cfg(windows)]
+fn start_recording_impl(state: &AppState) -> Result<(), String> {
+    let mut guard = state.recording.lock().map_err(|_| "录制锁失败")?;
+    if guard.is_some() {
+        return Err("已在录制中".to_string());
+    }
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stop_flag = Arc::clone(&stop);
+    let handle = thread::spawn(move || {
+        let mut recorder = qingdian_platform::windows::record::WindowsRecorder::new();
+        recorder.record_until(&stop_flag, 10)
+    });
+    *guard = Some(RecordingSession {
+        stop,
+        handle: Some(handle),
+    });
+    Ok(())
+}
+
+#[cfg(windows)]
+fn stop_recording_impl(state: &AppState) -> Result<serde_json::Value, String> {
+    let session = state
+        .recording
+        .lock()
+        .map_err(|_| "录制锁失败")?
+        .take();
+    let Some(mut session) = session else {
+        return Err("当前没有在录制".to_string());
+    };
+    session.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    let events = session
+        .handle
+        .take()
+        .map(|handle| handle.join().unwrap_or_default())
+        .unwrap_or_default();
+
+    let actions = qingdian_platform::to_actions(&events);
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+    let macro_info = qingdian_core::Macro {
+        name: format!("录制_{}", timestamp),
+        actions,
+        ..qingdian_core::Macro::default()
+    };
+    let path = qingdian_core::suggest_path(&data_dir(), &macro_info.name);
+    qingdian_core::save_file(&path, &macro_info).map_err(|error| error.to_string())?;
+
+    Ok(serde_json::json!({
+        "name": macro_info.name,
+        "actions": macro_info.actions.len(),
+        "path": path.display().to_string(),
+    }))
+}
+
+#[tauri::command]
+fn start_recording(state: tauri::State<'_, AppState>) -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        start_recording_impl(&state)?;
+        Ok("recording".to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = state;
+        Err("当前平台尚未接入录制".to_string())
+    }
+}
+
+#[tauri::command]
+fn stop_recording(state: tauri::State<'_, AppState>) -> Result<serde_json::Value, String> {
+    #[cfg(windows)]
+    {
+        stop_recording_impl(&state)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = state;
+        Err("当前平台尚未接入录制".to_string())
+    }
+}
+
+#[tauri::command]
+fn recording_status(state: tauri::State<'_, AppState>) -> serde_json::Value {
+    #[cfg(windows)]
+    {
+        let recording = state
+            .recording
+            .lock()
+            .map(|guard| guard.is_some())
+            .unwrap_or(false);
+        serde_json::json!({ "recording": recording })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = state;
+        serde_json::json!({ "recording": false })
+    }
+}
+
 #[tauri::command]
 fn load_settings() -> serde_json::Value {
     match serde_json::to_value(load_settings_from_disk()) {
@@ -327,7 +438,10 @@ fn main() {
             load_settings,
             save_settings,
             list_macros,
-            run_macro_cmd
+            run_macro_cmd,
+            start_recording,
+            stop_recording,
+            recording_status
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -427,6 +541,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
