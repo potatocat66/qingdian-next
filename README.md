@@ -30,6 +30,7 @@ docs/             架构与迁移说明
 
 - M0 骨架完成：`cargo check --workspace` / `cargo test --workspace` 通过（GNU 工具链验证）
 - M1 文字脚本 DSL 已移植：中英文关键字、行号报错、块嵌套校验、export 往返（含 findcolor/findimage）
+- M3 宏列表与设置已接入界面：读取 Data/*.json、运行宏、设置自动保存（settings.json）
 - M3 宏存储：读写旧版 qingdian `Data/*.json`（Type/PascalCase 兼容、8MB 上限、损坏跳过），3 项测试
 - M3 CI：Windows(MSVC) 测试+Release 构建，Linux 编译检查（Tauri 依赖）
 - M3 连点引擎 + Tauri 命令 + 前端界面：5 种点击模式、抖动、上限、F8/F12 热键、脚本运行（3 项引擎测试）
@@ -54,6 +55,7 @@ docs/             架构与迁移说明
 
 旧版 qingdian（WinUI）继续作为已发布版本存在；
 新版完成并经用户确认前，不创建 tag、不创建 Release、不推送发布说明。
+
 
 
 

@@ -1,5 +1,6 @@
 ﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -9,6 +10,51 @@ use qingdian_platform::{ClickConfig, ClickEngine, ClickMode, ClickPosition};
 
 #[cfg(windows)]
 use qingdian_platform::hotkey::HotkeyManager;
+
+/// 精简设置（与前端表单对应，后续与旧版 settings.json 全量兼容）。
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct AppSettings {
+    interval_ms: u64,
+    limit: u64,
+    mode: String,
+    button: String,
+    jitter_ms: u32,
+    jitter_px: i32,
+    language: String,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            interval_ms: 100,
+            limit: 0,
+            mode: "single".into(),
+            button: "left".into(),
+            jitter_ms: 0,
+            jitter_px: 0,
+            language: "zh".into(),
+        }
+    }
+}
+
+fn data_dir() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|parent| parent.join("Data")))
+        .unwrap_or_else(|| PathBuf::from("Data"))
+}
+
+fn settings_path() -> PathBuf {
+    data_dir().join("settings.json")
+}
+
+fn load_settings_from_disk() -> AppSettings {
+    std::fs::read_to_string(settings_path())
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
 
 /// 应用共享状态。
 struct AppState {
@@ -195,6 +241,64 @@ fn capabilities() -> serde_json::Value {
     }
 }
 
+#[tauri::command]
+fn load_settings() -> serde_json::Value {
+    match serde_json::to_value(load_settings_from_disk()) {
+        Ok(value) => value,
+        Err(error) => serde_json::json!({ "error": error.to_string() }),
+    }
+}
+
+#[tauri::command]
+fn save_settings(settings: AppSettings) -> Result<(), String> {
+    let directory = data_dir();
+    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    let text = serde_json::to_string_pretty(&settings).map_err(|error| error.to_string())?;
+    std::fs::write(settings_path(), text).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn list_macros() -> serde_json::Value {
+    let (macros, errors) = qingdian_core::load_dir(&data_dir());
+    let list: Vec<serde_json::Value> = macros
+        .iter()
+        .map(|macro_info| {
+            serde_json::json!({
+                "name": macro_info.name,
+                "actions": macro_info.actions.len(),
+                "loopEnabled": macro_info.loop_enabled,
+                "loopCount": macro_info.loop_count,
+                "intervalMs": macro_info.loop_interval_ms,
+            })
+        })
+        .collect();
+    serde_json::json!({ "macros": list, "errors": errors })
+}
+
+#[tauri::command]
+fn run_macro_cmd(name: String) -> serde_json::Value {
+    let (macros, _) = qingdian_core::load_dir(&data_dir());
+    let Some(macro_info) = macros.into_iter().find(|item| item.name == name) else {
+        return serde_json::json!({ "outcome": "NotFound", "reports": ["找不到宏：" .to_string() + &name] });
+    };
+
+    #[cfg(windows)]
+    {
+        let mut actions = macro_info.actions.clone();
+        actions.sort_by_key(|action| action.order);
+        let mut host = qingdian_platform::runner::WindowsHost::default();
+        let outcome = qingdian_core::interpreter::run(&actions, &mut host);
+        serde_json::json!({
+            "outcome": format!("{:?}", outcome),
+            "reports": host.reports,
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        serde_json::json!({ "outcome": "Unsupported", "reports": ["当前平台尚未接入运行器"] })
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(AppState::default())
@@ -205,7 +309,11 @@ fn main() {
             stop_click,
             click_status,
             run_script_cmd,
-            capabilities
+            capabilities,
+            load_settings,
+            save_settings,
+            list_macros,
+            run_macro_cmd
         ])
         .setup(|app| {
             #[cfg(windows)]
@@ -256,4 +364,5 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 

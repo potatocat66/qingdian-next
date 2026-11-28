@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
@@ -116,6 +116,16 @@
 
     <div class="card">
       <div class="row" style="border:0">
+        <span class="label" style="width:auto;font-weight:600">宏</span>
+        <button id="refreshMacros" class="secondary">刷新</button>
+        <select id="macroList" style="width:300px"></select>
+        <button id="runMacro">运行宏</button>
+        <span class="hint" id="macroHint">从程序目录 Data/*.json 读取（兼容旧版轻点）</span>
+      </div>
+      <pre id="macroOutput">尚未运行宏。</pre>
+    </div>
+    <div class="card">
+      <div class="row" style="border:0">
         <span class="label" style="width:auto;font-weight:600">脚本</span>
         <span class="hint">支持 set / if / while / for / findcolor / findimage，与旧版语法一致</span>
       </div>
@@ -180,6 +190,57 @@ end</textarea>
       } catch (e) { $('output').textContent = '执行失败：' + e; }
     });
 
+    const collectSettings = () => ({
+      intervalMs: Number($('interval').value) || 100,
+      limit: Number($('limit').value) || 0,
+      mode: $('mode').value,
+      button: $('button').value,
+      jitterMs: Number($('jitterMs').value) || 0,
+      jitterPx: Number($('jitterPx').value) || 0,
+      language: 'zh',
+    });
+
+    const saveSettings = () => {
+      invoke('save_settings', { settings: collectSettings() }).catch(() => {});
+    };
+
+    ['interval', 'limit', 'mode', 'button', 'jitterMs', 'jitterPx'].forEach((id) => {
+      $(id).addEventListener('change', saveSettings);
+    });
+
+    const refreshMacros = async () => {
+      try {
+        const result = await invoke('list_macros');
+        const list = $('macroList');
+        list.innerHTML = '';
+        (result.macros || []).forEach((macroInfo) => {
+          const option = document.createElement('option');
+          option.value = macroInfo.name;
+          option.textContent = `${macroInfo.name}（${macroInfo.actions} 个动作）`;
+          list.appendChild(option);
+        });
+        const errors = result.errors || [];
+        $('macroHint').textContent = errors.length
+          ? `共 ${(result.macros || []).length} 个宏，${errors.length} 个读取失败`
+          : `共 ${(result.macros || []).length} 个宏（旧版格式兼容）`;
+      } catch (error) {
+        $('macroHint').textContent = '读取宏失败：' + error;
+      }
+    };
+
+    $('refreshMacros').addEventListener('click', refreshMacros);
+    $('runMacro').addEventListener('click', async () => {
+      const name = $('macroList').value;
+      if (!name) { $('macroOutput').textContent = '没有可运行的宏'; return; }
+      $('macroOutput').textContent = '运行中：' + name;
+      try {
+        const result = await invoke('run_macro_cmd', { name });
+        const reports = result.reports || [];
+        $('macroOutput').textContent = `结果：${result.outcome}\n` + reports.join('\n');
+      } catch (error) {
+        $('macroOutput').textContent = '运行失败：' + error;
+      }
+    });
     (async () => {
       try {
         const caps = await invoke('capabilities');
@@ -188,8 +249,19 @@ end</textarea>
       } catch (e) {
         $('caps').textContent = '平台能力读取失败：' + e;
       }
+      const saved = await invoke('load_settings');
+      if (saved && !saved.error) {
+        if (saved.intervalMs) $('interval').value = saved.intervalMs;
+        if (saved.limit !== undefined) $('limit').value = saved.limit;
+        if (saved.mode) $('mode').value = saved.mode;
+        if (saved.button) $('button').value = saved.button;
+        if (saved.jitterMs !== undefined) $('jitterMs').value = saved.jitterMs;
+        if (saved.jitterPx !== undefined) $('jitterPx').value = saved.jitterPx;
+      }
+      refreshMacros();
       poll();
     })();
   </script>
 </body>
 </html>
+
