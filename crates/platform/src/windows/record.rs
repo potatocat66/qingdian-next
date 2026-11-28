@@ -1,4 +1,4 @@
-//! Windows 录制：GetAsyncKeyState + 光标轮询，喂给跨平台录制状态机。
+﻿//! Windows 录制：GetAsyncKeyState + 光标轮询，喂给跨平台录制状态机。
 //!
 //! 限制：轮询拿不到滚轮（需要低级鼠标钩子），当前不录制滚轮。
 
@@ -6,6 +6,7 @@
 
 use crate::record::{RecordedEvent, RecorderState, Sample, KEY_SLOTS, slot_vk};
 use crate::windows::cursor_position;
+use crate::windows::mouse_hook::WheelHook;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
@@ -16,14 +17,26 @@ const VK_RBUTTON: u32 = 0x02;
 const VK_MBUTTON: u32 = 0x04;
 
 /// Windows 录制器。
-#[derive(Default)]
 pub struct WindowsRecorder {
     state: RecorderState,
+    wheel_hook: Option<WheelHook>,
+}
+
+impl Default for WindowsRecorder {
+    fn default() -> Self {
+        Self {
+            state: RecorderState::new(),
+            wheel_hook: None,
+        }
+    }
 }
 
 impl WindowsRecorder {
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            state: RecorderState::new(),
+            wheel_hook: WheelHook::start().ok(),
+        }
     }
 
     fn is_down(virtual_key: u32) -> bool {
@@ -49,7 +62,21 @@ impl WindowsRecorder {
                 sample.keys[slot] = Self::is_down(virtual_key);
             }
         }
-        self.state.feed(sample)
+        let mut events = self.state.feed(sample);
+        if let Some(hook) = &self.wheel_hook {
+            for wheel in hook.drain() {
+                let up = wheel.delta > 0;
+                let notches = (wheel.delta.unsigned_abs() / 120).max(1) as usize;
+                for _ in 0..notches {
+                    events.push(RecordedEvent::Scroll {
+                        x: wheel.x,
+                        y: wheel.y,
+                        up,
+                    });
+                }
+            }
+        }
+        events
     }
 
     /// 阻塞录制直到 `stop` 置位；返回录到的全部事件。
@@ -63,3 +90,4 @@ impl WindowsRecorder {
         events
     }
 }
+

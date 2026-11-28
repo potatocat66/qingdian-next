@@ -255,6 +255,15 @@ fn capabilities() -> serde_json::Value {
 }
 
 #[cfg(windows)]
+fn is_recording(state: &AppState) -> bool {
+    state
+        .recording
+        .lock()
+        .map(|guard| guard.is_some())
+        .unwrap_or(false)
+}
+
+#[cfg(windows)]
 fn start_recording_impl(state: &AppState) -> Result<(), String> {
     let mut guard = state.recording.lock().map_err(|_| "录制锁失败")?;
     if guard.is_some() {
@@ -457,6 +466,7 @@ fn main() {
                     Box::<dyn std::error::Error>::from(error)
                 })?;
                 let _ = manager.register(0x77, 0); // F8 开始/停止连点
+                let _ = manager.register(0x78, 0); // F9 开始/停止录制
                 let _ = manager.register(0x7B, 0); // F12 紧急停止
                 if let Ok(mut guard) = state.hotkeys.lock() {
                     *guard = Some(manager);
@@ -485,7 +495,17 @@ fn main() {
                                     let _ = start_click_impl(&state, config);
                                 }
                             }
-                            0x7B => stop_click_impl(&state),
+                            0x7B => {
+                                stop_click_impl(&state);
+                                let _ = stop_recording_impl(&state);
+                            }
+                            0x78 => {
+                                if is_recording(&state) {
+                                    let _ = stop_recording_impl(&state);
+                                } else {
+                                    let _ = start_recording_impl(&state);
+                                }
+                            }
                             _ => {}
                         }
                     }
@@ -541,6 +561,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 

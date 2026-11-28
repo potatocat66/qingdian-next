@@ -2,6 +2,7 @@
 
 #![cfg(windows)]
 
+pub mod mouse_hook;
 pub mod record;
 
 use crate::{BackendKind, Capabilities, InputBackend, ScreenBackend, SessionKind};
@@ -346,6 +347,7 @@ mod tests {
         assert!(width > 0 && height > 0);
     }
 }
+
 
 
 
