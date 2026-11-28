@@ -72,6 +72,8 @@ pub trait ScreenBackend {
 pub mod clicker;
 pub mod session;
 
+#[cfg(target_os = "linux")]
+pub mod linux;
 #[cfg(windows)]
 pub mod hotkey;
 #[cfg(windows)]
@@ -83,6 +85,7 @@ pub trait HotkeyBackend {
     fn register(&mut self, id: u32, key: u32) -> Result<(), String>;
     fn unregister(&mut self, id: u32);
 }
+
 
 
 
