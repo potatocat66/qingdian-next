@@ -457,6 +457,49 @@ fn apply_preferences(app: tauri::AppHandle, theme: String, topmost: bool) -> Res
 }
 
 #[tauri::command]
+fn load_macro_for_edit(name: String) -> Result<serde_json::Value, String> {
+    let directory = data_dir();
+    let entries = std::fs::read_dir(&directory).map_err(|error| error.to_string())?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+            continue;
+        }
+        if matches!(
+            path.file_name().and_then(|name| name.to_str()),
+            Some("settings.json") | Some("legacy_settings.json")
+        ) {
+            continue;
+        }
+        if let Ok(Some(macro_info)) = qingdian_core::load_file(&path) {
+            if macro_info.name == name {
+                let descriptions: Vec<String> = macro_info
+                    .actions
+                    .iter()
+                    .map(|action| action.describe())
+                    .collect();
+                return Ok(serde_json::json!({
+                    "path": path.display().to_string(),
+                    "macro": macro_info,
+                    "descriptions": descriptions,
+                }));
+            }
+        }
+    }
+    Err(format!("找不到宏：{}", name))
+}
+
+#[tauri::command]
+fn save_macro_file(path: String, macro_json: serde_json::Value) -> Result<(), String> {
+    let macro_info: qingdian_core::Macro =
+        serde_json::from_value(macro_json).map_err(|error| format!("宏数据无效：{}", error))?;
+    if macro_info.actions.is_empty() {
+        return Err("宏至少需要一个动作".to_string());
+    }
+    qingdian_core::save_file(std::path::Path::new(&path), &macro_info).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 fn load_settings() -> serde_json::Value {
     match serde_json::to_value(load_settings_from_disk()) {
         Ok(value) => value,
@@ -544,7 +587,9 @@ fn main() {
             stop_recording,
             recording_status,
             import_legacy_settings,
-            apply_preferences
+            apply_preferences,
+            load_macro_for_edit,
+            save_macro_file
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -689,6 +734,8 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
+
 
 
 

@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
@@ -131,6 +131,19 @@
       </div>
     </div>
 
+    <div class="card">
+      <div class="row" style="border:0">
+        <span class="label" style="width:auto;font-weight:600">宏编辑</span>
+        <button id="loadMacroBtn" class="secondary">载入选中宏</button>
+        <button id="addWait" class="secondary">+等待</button>
+        <button id="addClick" class="secondary">+点击</button>
+        <button id="addKey" class="secondary">+按键</button>
+        <button id="addScroll" class="secondary">+滚轮</button>
+        <button id="saveMacroBtn">保存宏</button>
+      </div>
+      <div id="actionList" class="hint">尚未载入宏。</div>
+      <pre id="editOutput">先在上方宏列表选择宏，再点「载入选中宏」。</pre>
+    </div>
     <div class="card">
       <div class="row" style="border:0">
         <span class="label" style="width:auto;font-weight:600">录制</span>
@@ -292,6 +305,72 @@ end</textarea>
         $('macroOutput').textContent = '运行失败：' + error;
       }
     });
+    let editingMacro = null;
+    const describeAction = (action) => {
+      const type = action.Type || '?';
+      const parts = [type];
+      if (action.X !== undefined && action.Y !== undefined) parts.push('(' + action.X + ', ' + action.Y + ')');
+      if (action.WaitSeconds !== undefined) parts.push(action.WaitSeconds + 's');
+      if (action.VirtualKey !== undefined) parts.push('VK 0x' + Number(action.VirtualKey).toString(16).toUpperCase());
+      if (action.Expression) parts.push(action.Expression);
+      if (action.Operation && action.Operation !== 'Click') parts.push(action.Operation);
+      return parts.join(' ');
+    };
+    const renderActions = () => {
+      const container = $('actionList');
+      container.innerHTML = '';
+      if (!editingMacro) { container.textContent = '尚未载入宏。'; return; }
+      const actions = editingMacro.macro.Actions || [];
+      if (!actions.length) { container.textContent = '没有动作，用上方按钮添加。'; return; }
+      actions.forEach((action, index) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.style.border = '0';
+        const label = document.createElement('span');
+        label.className = 'hint';
+        label.textContent = (index + 1) + '. ' + describeAction(action);
+        row.appendChild(label);
+        const up = document.createElement('button');
+        up.className = 'secondary'; up.textContent = '↑';
+        up.onclick = () => { if (index > 0) { const tmp = actions[index - 1]; actions[index - 1] = actions[index]; actions[index] = tmp; renderActions(); } };
+        const down = document.createElement('button');
+        down.className = 'secondary'; down.textContent = '↓';
+        down.onclick = () => { if (index < actions.length - 1) { const tmp = actions[index + 1]; actions[index + 1] = actions[index]; actions[index] = tmp; renderActions(); } };
+        const del = document.createElement('button');
+        del.className = 'secondary'; del.textContent = '删除';
+        del.onclick = () => { actions.splice(index, 1); renderActions(); };
+        row.appendChild(up); row.appendChild(down); row.appendChild(del);
+        container.appendChild(row);
+      });
+    };
+    $('loadMacroBtn').addEventListener('click', async () => {
+      const name = $('macroList').value;
+      if (!name) { $('editOutput').textContent = '先选择宏'; return; }
+      try {
+        const result = await invoke('load_macro_for_edit', { name });
+        editingMacro = { path: result.path, macro: result.macro };
+        renderActions();
+        $('editOutput').textContent = '已载入「' + result.macro.Name + '」，共 ' + ((result.macro.Actions || []).length) + ' 个动作\n' + result.path;
+      } catch (error) { $('editOutput').textContent = '载入失败：' + error; }
+    });
+    const appendAction = (action) => {
+      if (!editingMacro) { $('editOutput').textContent = '先载入宏'; return; }
+      editingMacro.macro.Actions = editingMacro.macro.Actions || [];
+      editingMacro.macro.Actions.push(action);
+      renderActions();
+    };
+    $('addWait').addEventListener('click', () => appendAction({ Type: 'Wait', WaitSeconds: 0.5 }));
+    $('addClick').addEventListener('click', () => appendAction({ Type: 'MouseClick', X: 0, Y: 0, Operation: 'Click', PositionMode: 'Current' }));
+    $('addKey').addEventListener('click', () => appendAction({ Type: 'KeyPress', VirtualKey: 112, Modifiers: 0 }));
+    $('addScroll').addEventListener('click', () => appendAction({ Type: 'MouseScroll', Direction: 'Down', Notches: 1 }));
+    $('saveMacroBtn').addEventListener('click', async () => {
+      if (!editingMacro) { $('editOutput').textContent = '先载入宏'; return; }
+      try {
+        await invoke('save_macro_file', { path: editingMacro.path, macroJson: editingMacro.macro });
+        $('editOutput').textContent = '已保存：' + editingMacro.path;
+        refreshMacros();
+      } catch (error) { $('editOutput').textContent = '保存失败：' + error; }
+    });
     (async () => {
       try {
         const caps = await invoke('capabilities');
@@ -319,6 +398,7 @@ end</textarea>
   </script>
 </body>
 </html>
+
 
 
 
