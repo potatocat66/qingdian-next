@@ -62,7 +62,11 @@ pub trait ScreenBackend {
     fn size(&self) -> (i32, i32);
 }
 
+#[cfg(windows)]
+pub mod windows;
+
 pub trait HotkeyBackend {
     fn register(&mut self, id: u32, key: u32) -> Result<(), String>;
     fn unregister(&mut self, id: u32);
 }
+
