@@ -173,6 +173,11 @@ for i = 1 to 3
   log "第 " + i + " 次"
 end</textarea>
       <div class="row">
+        <button id="validateBtn" class="secondary">校验语法</button>
+        <button id="loadScriptBtn" class="secondary">载入选中宏为脚本</button>
+        <input id="scriptName" placeholder="另存为宏名称" style="width:220px" />
+        <button id="saveScriptBtn" class="secondary">另存为宏</button>
+      </div>      <div class="row">
         <button id="runBtn">运行脚本</button>
         <span class="hint">脚本在后台线程执行，可随时按 F12 停止（运行器接入后生效）</span>
       </div>
@@ -371,6 +376,31 @@ end</textarea>
         refreshMacros();
       } catch (error) { $('editOutput').textContent = '保存失败：' + error; }
     });
+    $('validateBtn').addEventListener('click', async () => {
+      try {
+        const result = await invoke('validate_script', { text: $('script').value });
+        $('output').textContent = result.ok
+          ? '语法正确，共 ' + result.actions + ' 个动作'
+          : '语法错误：\n' + (result.errors || []).join('\n');
+      } catch (error) { $('output').textContent = '校验失败：' + error; }
+    });
+    $('loadScriptBtn').addEventListener('click', async () => {
+      const name = $('macroList').value;
+      if (!name) { $('output').textContent = '先在上方宏列表选择宏'; return; }
+      try {
+        const result = await invoke('load_macro_as_script', { name });
+        $('script').value = result.text;
+        $('output').textContent = '已从宏「' + name + '」导出脚本（可编辑后另存）';
+      } catch (error) { $('output').textContent = '导出失败：' + error; }
+    });
+    $('saveScriptBtn').addEventListener('click', async () => {
+      const name = $('scriptName').value.trim() || '脚本宏';
+      try {
+        const result = await invoke('save_script_as_macro', { name, text: $('script').value });
+        $('output').textContent = '已保存宏「' + result.name + '」（' + result.actions + ' 个动作）\n' + result.path;
+        refreshMacros();
+      } catch (error) { $('output').textContent = '保存失败：' + error; }
+    });
     (async () => {
       try {
         const caps = await invoke('capabilities');
@@ -398,6 +428,7 @@ end</textarea>
   </script>
 </body>
 </html>
+
 
 
 

@@ -500,6 +500,66 @@ fn save_macro_file(path: String, macro_json: serde_json::Value) -> Result<(), St
 }
 
 #[tauri::command]
+fn validate_script(text: String) -> serde_json::Value {
+    let result = qingdian_core::parse(&text);
+    serde_json::json!({
+        "ok": result.ok(),
+        "errors": result.errors,
+        "actions": result.actions.len(),
+    })
+}
+
+#[tauri::command]
+fn load_macro_as_script(name: String) -> Result<serde_json::Value, String> {
+    let directory = data_dir();
+    let entries = std::fs::read_dir(&directory).map_err(|error| error.to_string())?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+            continue;
+        }
+        if matches!(
+            path.file_name().and_then(|name| name.to_str()),
+            Some("settings.json") | Some("legacy_settings.json")
+        ) {
+            continue;
+        }
+        if let Ok(Some(macro_info)) = qingdian_core::load_file(&path) {
+            if macro_info.name == name {
+                let mut actions = macro_info.actions.clone();
+                actions.sort_by_key(|action| action.order);
+                let text = qingdian_core::export(&actions);
+                return Ok(serde_json::json!({ "text": text, "name": name }));
+            }
+        }
+    }
+    Err(format!("找不到宏：{}", name))
+}
+
+#[tauri::command]
+fn save_script_as_macro(name: String, text: String) -> Result<serde_json::Value, String> {
+    let parsed = qingdian_core::parse(&text);
+    if !parsed.ok() {
+        return Err(parsed.errors.join("；"));
+    }
+    if name.trim().is_empty() {
+        return Err("宏名称不能为空".to_string());
+    }
+    let macro_info = qingdian_core::Macro {
+        name: name.trim().to_string(),
+        actions: parsed.actions,
+        ..qingdian_core::Macro::default()
+    };
+    let path = qingdian_core::suggest_path(&data_dir(), &macro_info.name);
+    qingdian_core::save_file(&path, &macro_info).map_err(|error| error.to_string())?;
+    Ok(serde_json::json!({
+        "path": path.display().to_string(),
+        "actions": macro_info.actions.len(),
+        "name": macro_info.name,
+    }))
+}
+
+#[tauri::command]
 fn load_settings() -> serde_json::Value {
     match serde_json::to_value(load_settings_from_disk()) {
         Ok(value) => value,
@@ -589,7 +649,10 @@ fn main() {
             import_legacy_settings,
             apply_preferences,
             load_macro_for_edit,
-            save_macro_file
+            save_macro_file,
+            validate_script,
+            load_macro_as_script,
+            save_script_as_macro
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -734,6 +797,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
