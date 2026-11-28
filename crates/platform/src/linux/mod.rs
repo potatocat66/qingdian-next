@@ -1,8 +1,10 @@
-﻿//! Linux 平台后端：当前提供 X11（XTest/XGetImage），Wayland 后续补 libei/uinput。
+﻿//! Linux 平台后端：X11（XTest/XGrabKey/XGetImage）+ Wayland 能力探测。
 
+pub mod hotkey;
 pub mod x11;
 
-pub use x11::{capabilities, capture_screen, vk_to_keysym, X11Backend};
+pub use hotkey::{capabilities, keysym_to_vk, uinput_available, LinuxHotkeyEvent, LinuxHotkeyManager};
+pub use x11::{capture_screen, vk_to_keysym, X11Backend};
 
 use crate::InputBackend;
 

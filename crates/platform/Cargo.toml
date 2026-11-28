@@ -8,15 +8,11 @@ license.workspace = true
 qingdian-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }
 
-[dependencies.image]
-version = "0.25"
-default-features = false
-features = ["png", "jpeg", "bmp"]
-
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { version = "0.13", features = ["xtest"] }
 
 [target.'cfg(windows)'.dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
 windows-sys = { version = "0.59", features = [
   "Win32_Foundation",
   "Win32_Graphics_Gdi",
@@ -24,6 +20,7 @@ windows-sys = { version = "0.59", features = [
   "Win32_System_Threading",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
 
 
 
