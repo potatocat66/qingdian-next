@@ -46,6 +46,7 @@ pub struct HotkeyManager {
     events: Receiver<HotkeyEvent>,
     thread_id: u32,
     next_id: u32,
+    registered: Vec<u32>,
     handle: Option<JoinHandle<()>>,
 }
 
@@ -130,6 +131,7 @@ impl HotkeyManager {
             events: event_receiver,
             thread_id,
             next_id: 1,
+            registered: Vec::new(),
             handle: Some(handle),
         })
     }
@@ -154,6 +156,24 @@ impl HotkeyManager {
             .recv_timeout(std::time::Duration::from_secs(3))
             .map_err(|_| "热键注册超时".to_string())??;
         Ok(id)
+    }
+
+    /// 重置全部热键（设置保存后立即生效）。
+    pub fn reset(&mut self, virtual_keys: &[u32]) -> Result<(), String> {
+        let ids: Vec<u32> = self.registered.drain(..).collect();
+        for id in ids {
+            self.unregister(id);
+        }
+        for virtual_key in virtual_keys {
+            if *virtual_key == 0 {
+                continue;
+            }
+            match self.register(*virtual_key, 0) {
+                Ok(id) => self.registered.push(id),
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
     }
 
     /// 注销热键。
@@ -208,4 +228,5 @@ mod tests {
         manager.unregister(id);
     }
 }
+
 

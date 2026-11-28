@@ -883,11 +883,35 @@ fn load_settings() -> serde_json::Value {
 }
 
 #[tauri::command]
-fn save_settings(settings: AppSettings) -> Result<(), String> {
+fn save_settings(
+    state: tauri::State<'_, AppState>,
+    settings: AppSettings,
+) -> Result<(), String> {
+    let previous = load_settings_from_disk();
     let directory = data_dir();
     std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
     let text = serde_json::to_string_pretty(&settings).map_err(|error| error.to_string())?;
-    std::fs::write(settings_path(), text).map_err(|error| error.to_string())
+    std::fs::write(settings_path(), text).map_err(|error| error.to_string())?;
+
+    #[cfg(windows)]
+    if previous.hotkey_click != settings.hotkey_click
+        || previous.hotkey_macro != settings.hotkey_macro
+        || previous.hotkey_emergency != settings.hotkey_emergency
+    {
+        if let Ok(mut guard) = state.hotkeys.lock() {
+            if let Some(manager) = guard.as_mut() {
+                let _ = manager.reset(&[
+                    settings.hotkey_click,
+                    settings.hotkey_macro,
+                    settings.hotkey_emergency,
+                ]);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = state;
+
+    Ok(())
 }
 
 #[tauri::command]
@@ -980,13 +1004,7 @@ fn main() {
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let preferences = load_settings_from_disk();
-                if !preferences.minimize_to_tray {
-                    window.app_handle().exit(0);
-                    return;
-                }
-                api.prevent_close();
-                // 关闭前保存窗口位置与尺寸
+                // 无论隐藏还是退出，都先保存窗口位置与尺寸
                 if let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size()) {
                     let mut settings = load_settings_from_disk();
                     settings.window_x = position.x;
@@ -999,6 +1017,12 @@ fn main() {
                         let _ = std::fs::write(settings_path(), text);
                     }
                 }
+                let preferences = load_settings_from_disk();
+                if !preferences.minimize_to_tray {
+                    window.app_handle().exit(0);
+                    return;
+                }
+                api.prevent_close();
                 let _ = window.hide();
             }
         })
@@ -1132,6 +1156,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 

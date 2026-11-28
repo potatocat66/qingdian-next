@@ -361,6 +361,50 @@
             </div>
 
             <div class="card">
+              <div class="card-title">点击配置</div>
+              <div class="card-desc">该宏独立保存的点击参数；点击「当前位置」的动作按此模式执行</div>
+              <div class="loop-grid" style="margin-top:10px">
+                <div>
+                  <div class="card-title">点击模式</div>
+                  <select id="macroClickMode" style="width:100%;margin-top:6px">
+                    <option value="Single">单点（连续）</option>
+                    <option value="Double">双击</option>
+                    <option value="Hold">长按</option>
+                    <option value="Alternate">左右交替</option>
+                    <option value="Burst">连点后停顿</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="card-title">间隔（毫秒）</div>
+                  <input type="number" id="macroClickInterval" value="100" style="width:100%;margin-top:6px" />
+                </div>
+                <div>
+                  <div class="card-title">双击间隔</div>
+                  <input type="number" id="macroDoubleGap" value="60" style="width:100%;margin-top:6px" />
+                </div>
+                <div>
+                  <div class="card-title">长按时长</div>
+                  <input type="number" id="macroHoldMs" value="300" style="width:100%;margin-top:6px" />
+                </div>
+                <div>
+                  <div class="card-title">连发次数</div>
+                  <input type="number" id="macroBurstCount" value="5" style="width:100%;margin-top:6px" />
+                </div>
+                <div>
+                  <div class="card-title">连发停顿（毫秒）</div>
+                  <input type="number" id="macroBurstPause" value="1000" style="width:100%;margin-top:6px" />
+                </div>
+                <div>
+                  <div class="card-title">抖动间隔 ±ms</div>
+                  <input type="number" id="macroJitterMs" value="0" style="width:100%;margin-top:6px" />
+                </div>
+                <div>
+                  <div class="card-title">抖动落点 ±px</div>
+                  <input type="number" id="macroJitterPx" value="0" style="width:100%;margin-top:6px" />
+                </div>
+              </div>
+            </div>
+            <div class="card">
               <div class="actions-head">
                 <div class="card-title grow">动作</div>
                 <button id="actionAdd">添加</button>
@@ -825,11 +869,21 @@
       const macro = selected.macro;
       $('macroTitle').textContent = macro.Name || '未命名宏';
       const actions = macro.Actions || [];
-      const type = actions[0] ? (actions[0].Type || 'MouseClick') : 'MouseClick';
-      $('macroMeta').textContent = actions.length + ' 个动作 · 循环' + (macro.LoopEnabled ? '开' : '关') + ' · ' + (macro.LoopIntervalMs || 0) + 'ms · ' + type;
+
       $('loopEnabled').checked = !!macro.LoopEnabled;
       $('loopCount').value = macro.LoopCount || 0;
       $('loopIntervalMs').value = macro.LoopIntervalMs || 50;
+      $('macroClickMode').value = macro.ClickMode || 'Single';
+      $('macroClickInterval').value = macro.ClickIntervalMs || 100;
+      $('macroDoubleGap').value = macro.ClickDoubleGapMs || 60;
+      $('macroHoldMs').value = macro.ClickHoldMs || 300;
+      $('macroBurstCount').value = macro.ClickBurstCount || 5;
+      $('macroBurstPause').value = macro.ClickBurstPauseMs || 1000;
+      $('macroJitterMs').value = macro.ClickJitterMs || 0;
+      $('macroJitterPx').value = macro.ClickJitterPx || 0;
+      const clickModeMap = { Single: '单点', Double: '双击', Hold: '长按', Alternate: '左右交替', Burst: '连发' };
+      $('macroMeta').textContent = actions.length + ' 个动作 · ' + (macro.LoopIntervalMs || 0) + ' ms · 点击配置：' +
+        (clickModeMap[macro.ClickMode || 'Single'] || '单点') + ' · 间隔 ' + (macro.ClickIntervalMs || 100) + 'ms';
       renderActionList();
       renderActionAttrs();
       $('macroPath').textContent = '宏目录：' + selected.path;
@@ -986,6 +1040,14 @@
       macro.LoopEnabled = $('loopEnabled').checked;
       macro.LoopCount = Number($('loopCount').value) || 0;
       macro.LoopIntervalMs = Number($('loopIntervalMs').value) || 0;
+      macro.ClickMode = $('macroClickMode').value;
+      macro.ClickIntervalMs = Number($('macroClickInterval').value) || 100;
+      macro.ClickDoubleGapMs = Number($('macroDoubleGap').value) || 60;
+      macro.ClickHoldMs = Number($('macroHoldMs').value) || 300;
+      macro.ClickBurstCount = Number($('macroBurstCount').value) || 5;
+      macro.ClickBurstPauseMs = Number($('macroBurstPause').value) || 1000;
+      macro.ClickJitterMs = Number($('macroJitterMs').value) || 0;
+      macro.ClickJitterPx = Number($('macroJitterPx').value) || 0;
       try {
         await invoke('save_macro_file', { path: state.selectedMacro.path, macroJson: macro });
         $('saveHint').textContent = '已保存';
@@ -1177,4 +1239,5 @@
   </script>
 </body>
 </html>
+
 
