@@ -353,9 +353,36 @@ mod tests {
         assert!(width > 0 && height > 0);
     }
 }
+#[cfg(test)]
+mod integration_tests {
+    use super::*;
+    use crate::clicker::{ClickConfig, ClickEngine, ClickPosition, ClickMode};
 
-
-
-
-
+    /// 真实点击测试：会在屏幕左上角 (10,10) 连点 2 次（安全位置）。
+    /// 手动运行：cargo test -p qingdian-platform clicker_real_input -- --ignored
+    #[test]
+    #[ignore = "会真实移动并点击鼠标"]
+    fn clicker_real_input() {
+        let config = ClickConfig {
+            mode: ClickMode::Single,
+            interval_ms: 20,
+            limit: 2,
+            position: ClickPosition::Fixed { x: 10, y: 10 },
+            beep: false,
+            ..ClickConfig::default()
+        };
+        let mut engine = ClickEngine::start(config, Box::new(WindowsInput));
+        for _ in 0..200 {
+            let snapshot = engine.snapshot();
+            if !snapshot.running {
+                assert_eq!(snapshot.count, 2, "应完成 2 次真实点击");
+                engine.stop();
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        engine.stop();
+        panic!("连点未在预期时间内停止");
+    }
+}
 

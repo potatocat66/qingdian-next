@@ -39,6 +39,12 @@ cargo build -p qingdian-desktop
 | CI（Windows/Linux/Android 构建） | 工作流已写好，待仓库远程与批准后启用 |
 | 打包 | NSIS/deb/AppImage 配置 + 打包脚本 |
 
+## 真实连点验证（2026-11-28）
+
+- `cargo test -p qingdian-platform clicker_real_input -- --ignored`：通过
+- 内容：ClickEngine + WindowsInput 真实 SendInput，在 (10,10) 连点 2 次、按 limit 精确停止
+- 说明：证明「连点引擎 → SendInput 注入」全链路可用（GUI 显示仍受沙箱限制）
+
 ## GUI 启动验证记录（2026-11-28）
 
 - 本开发会话（DSH 沙箱）内多次尝试启动 `target/debug/qingdian-desktop.exe`：
@@ -72,6 +78,7 @@ cargo build -p qingdian-desktop
 2. 允许后创建新仓库并启用 CI（三平台构建 + 模拟器/真机测试）
 3. 继续补齐 Wayland portal、Android JNI 找图、Linux 打包实测
 4. 全部通过后再讨论发布（发布前不推送、不打 tag、不建 Release）
+
 
 
 
