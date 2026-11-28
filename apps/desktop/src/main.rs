@@ -47,6 +47,8 @@ struct AppSettings {
     record_keys: bool,
     record_mouse_move: bool,
     simplify_recording: bool,
+    last_macro_name: String,
+    minimize_to_tray: bool,
 }
 
 impl Default for AppSettings {
@@ -81,6 +83,8 @@ impl Default for AppSettings {
             record_keys: true,
             record_mouse_move: false,
             simplify_recording: true,
+            last_macro_name: String::new(),
+            minimize_to_tray: true,
         }
     }
 }
@@ -117,6 +121,9 @@ struct AppState {
     hotkeys: Arc<Mutex<Option<HotkeyManager>>>,
     #[cfg(windows)]
     recording: Arc<Mutex<Option<RecordingSession>>>,
+    macro_stop: Arc<std::sync::atomic::AtomicBool>,
+    macro_running: Arc<std::sync::atomic::AtomicBool>,
+    macro_rounds: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Default for AppState {
@@ -128,6 +135,9 @@ impl Default for AppState {
             hotkeys: Arc::new(Mutex::new(None)),
             #[cfg(windows)]
             recording: Arc::new(Mutex::new(None)),
+            macro_stop: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            macro_running: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            macro_rounds: Arc::new(std::sync::atomic::AtomicU64::new(0)),
         }
     }
 }
@@ -501,6 +511,8 @@ fn import_legacy_settings(path: String) -> Result<serde_json::Value, String> {
         record_keys: legacy.record_keys,
         record_mouse_move: legacy.record_mouse_move,
         simplify_recording: legacy.simplify_recording,
+        last_macro_name: legacy.last_macro_name.clone(),
+        minimize_to_tray: legacy.minimize_to_tray,
     };
 
     let directory = data_dir();
@@ -763,6 +775,105 @@ fn save_script_to_macro(path: String, name: String, text: String) -> Result<serd
     }))
 }
 
+fn load_named_macro(name: &str) -> Result<qingdian_core::Macro, String> {
+    let (_, macro_info) = find_macro_file(name)?;
+    Ok(macro_info)
+}
+
+fn start_macro_impl(state: &AppState, name: &str) -> Result<(), String> {
+    if state.macro_running.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err("宏已在运行".to_string());
+    }
+    let mut macro_info = load_named_macro(name)?;
+    macro_info
+        .actions
+        .sort_by_key(|action: &qingdian_core::Action| action.order);
+    if macro_info.actions.is_empty() {
+        return Err("宏没有动作".to_string());
+    }
+
+    let stop = std::sync::Arc::clone(&state.macro_stop);
+    let running = std::sync::Arc::clone(&state.macro_running);
+    let rounds = std::sync::Arc::clone(&state.macro_rounds);
+    stop.store(false, std::sync::atomic::Ordering::Relaxed);
+    running.store(true, std::sync::atomic::Ordering::Relaxed);
+    rounds.store(0, std::sync::atomic::Ordering::Relaxed);
+
+    let loop_enabled = macro_info.loop_enabled;
+    let loop_count = macro_info.loop_count.max(0) as u64;
+    let loop_interval = macro_info.loop_interval_ms.max(0) as u64;
+    let actions = macro_info.actions.clone();
+
+    std::thread::spawn(move || {
+        let mut round: u64 = 0;
+        loop {
+            if stop.load(std::sync::atomic::Ordering::Relaxed) {
+                break;
+            }
+            let mut host = qingdian_platform::runner::WindowsHost::default();
+            let outcome = qingdian_core::interpreter::run(&actions, &mut host);
+            round += 1;
+            rounds.store(round, std::sync::atomic::Ordering::Relaxed);
+            if !matches!(outcome, qingdian_core::Outcome::Completed) {
+                break;
+            }
+            if !loop_enabled {
+                break;
+            }
+            if loop_count > 0 && round >= loop_count {
+                break;
+            }
+            if loop_interval > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(loop_interval));
+            }
+        }
+        running.store(false, std::sync::atomic::Ordering::Relaxed);
+    });
+    Ok(())
+}
+
+fn stop_macro_impl(state: &AppState) {
+    state
+        .macro_stop
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn start_macro(state: tauri::State<'_, AppState>, name: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        if let Ok(mut settings) = Mutex::new(load_settings_from_disk()).lock().map(|guard| guard.clone()).map_err(|_| "锁失败".to_string()) {
+            settings.last_macro_name = name.clone();
+            let directory = data_dir();
+            let _ = std::fs::create_dir_all(&directory);
+            if let Ok(text) = serde_json::to_string_pretty(&settings) {
+                let _ = std::fs::write(settings_path(), text);
+            }
+        }
+        start_macro_impl(&state, &name)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (state, name);
+        Err("当前平台尚未接入宏运行".to_string())
+    }
+}
+
+#[tauri::command]
+fn stop_macro(state: tauri::State<'_, AppState>) -> String {
+    #[cfg(windows)]
+    stop_macro_impl(&state);
+    "stopped".to_string()
+}
+
+#[tauri::command]
+fn macro_status(state: tauri::State<'_, AppState>) -> serde_json::Value {
+    serde_json::json!({
+        "running": state.macro_running.load(std::sync::atomic::Ordering::Relaxed),
+        "rounds": state.macro_rounds.load(std::sync::atomic::Ordering::Relaxed),
+    })
+}
+
 #[tauri::command]
 fn load_settings() -> serde_json::Value {
     match serde_json::to_value(load_settings_from_disk()) {
@@ -857,6 +968,9 @@ fn main() {
             save_macro_file,
             create_macro,
             delete_macro,
+            start_macro,
+            stop_macro,
+            macro_status,
             duplicate_macro,
             rename_macro,
             save_script_to_macro,
@@ -866,6 +980,11 @@ fn main() {
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
+                let preferences = load_settings_from_disk();
+                if !preferences.minimize_to_tray {
+                    window.app_handle().exit(0);
+                    return;
+                }
                 api.prevent_close();
                 // 关闭前保存窗口位置与尺寸
                 if let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size()) {
@@ -923,11 +1042,20 @@ fn main() {
                         } else if event.virtual_key == hotkeys.hotkey_emergency {
                             stop_click_impl(&state);
                             let _ = stop_recording_impl(&state);
+                            stop_macro_impl(&state);
                         } else if event.virtual_key == hotkeys.hotkey_macro {
-                            if is_recording(&state) {
-                                let _ = stop_recording_impl(&state);
+                            if state.macro_running.load(std::sync::atomic::Ordering::Relaxed) {
+                                stop_macro_impl(&state);
                             } else {
-                                let _ = start_recording_impl(&state);
+                                let settings = load_settings_from_disk();
+                                let name = if settings.last_macro_name.trim().is_empty() {
+                                    qingdian_core::load_dir(&data_dir()).0.first().map(|item| item.name.clone())
+                                } else {
+                                    Some(settings.last_macro_name.clone())
+                                };
+                                if let Some(name) = name {
+                                    let _ = start_macro_impl(&state, &name);
+                                }
                             }
                         }
                     }
@@ -1004,6 +1132,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 

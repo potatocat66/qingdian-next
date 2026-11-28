@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
@@ -459,7 +459,7 @@
           </div>
           <div class="card-row">
             <div class="grow"><div class="card-title">关闭窗口时隐藏到托盘</div><div class="card-desc">关闭按钮不退出程序，托盘可恢复或退出</div></div>
-            <span class="hint">已启用</span>
+            <label><input type="checkbox" id="minimizeToTray" checked /> 开</label>
           </div>
         </div>
 
@@ -602,6 +602,7 @@
       $('accentColor').value = s.accentColor || '#0F6CBD';
       $('soundFeedback').checked = s.soundFeedback !== false;
       $('topmost').checked = !!s.topmost;
+      $('minimizeToTray').checked = s.minimizeToTray !== false;
       $('recordCountdown').value = s.recordCountdown ? s.recordCountdown : 3;
       $('recordWheel').checked = s.recordWheel !== false;
       $('recordKeys').checked = s.recordKeys !== false;
@@ -627,6 +628,7 @@
         language: base.language || 'zh',
         theme: $('theme').value,
         topmost: $('topmost').checked,
+        minimizeToTray: $('minimizeToTray').checked,
         soundFeedback: $('soundFeedback').checked,
         positionMode: $('positionMode').value,
         positionX: Number($('posX').value) || 0,
@@ -697,7 +699,7 @@
         $('clickSub').textContent = '已拾取坐标 (' + position.x + ', ' + position.y + ')';
       } catch (error) { $('clickSub').textContent = '拾取失败：' + error; }
     });
-    ['theme', 'accentColor', 'soundFeedback', 'topmost', 'hotkeyClick', 'hotkeyMacro', 'hotkeyEmergency',
+    ['theme', 'accentColor', 'soundFeedback', 'topmost', 'minimizeToTray', 'hotkeyClick', 'hotkeyMacro', 'hotkeyEmergency',
      'countdownSeconds', 'clickCountdown', 'recordCountdown', 'recordWheel', 'recordKeys', 'recordMove', 'simplifyRecording']
       .forEach((id) => $(id).addEventListener('change', () => {
         applyAccent($('accentColor').value);
@@ -785,6 +787,8 @@
         state.macroPath = result.path;
         state.selectedMacro = { path: result.path, macro: result.macro };
         state.selectedAction = (result.macro.Actions && result.macro.Actions.length) ? 0 : -1;
+        if (state.settings) { state.settings.lastMacroName = result.macro.Name; }
+        invoke('save_settings', { settings: collectSettings() }).catch(() => {});
         renderMacroDetail();
         renderMacroList();
       } catch (error) { $('macroMeta').textContent = '载入失败：' + error; }
@@ -1029,13 +1033,23 @@
       } catch (error) { $('macroMeta').textContent = '删除失败：' + error; }
     });
     $('macroRun').addEventListener('click', async () => {
-      const name = state.selectedMacro ? state.selectedMacro.macro.Name : (state.macros[0] || {}).name;
-      if (!name) { $('macroMeta').textContent = '没有可运行的宏'; return; }
       try {
-        $('macroMeta').textContent = '运行中：' + name;
-        const result = await invoke('run_macro_cmd', { name });
-        state.lastRecorded = name;
-        $('macroMeta').textContent = '运行结束：' + (result.outcome || '') + ' · ' + ((result.reports || []).join('；') || '无输出');
+        if (state.macroRunning) {
+          await invoke('stop_macro');
+          state.macroRunning = false;
+          $('macroRun').textContent = '开始宏 (F9)';
+          $('macroRun').classList.add('primary');
+          $('macroMeta').textContent = '已停止';
+          return;
+        }
+        const name = state.selectedMacro ? state.selectedMacro.macro.Name : (state.macros[0] || {}).name;
+        if (!name) { $('macroMeta').textContent = '没有可运行的宏'; return; }
+        await invoke('start_macro', { name });
+        await saveSettings(true);
+        state.macroRunning = true;
+        $('macroRun').textContent = '停止宏 (F9)';
+        $('macroRun').classList.remove('primary');
+        $('macroMeta').textContent = '运行中：' + name + '（循环按宏设置执行）';
       } catch (error) { $('macroMeta').textContent = '运行失败：' + error; }
     });
 
@@ -1075,7 +1089,7 @@
       state.recording = !!recording;
       $('recordStart').disabled = state.recording;
       $('recordStop').disabled = !state.recording;
-      $('recordState').textContent = state.recording ? '录制中…（按空格停止）' : '未录制';
+      $('recordState').textContent = state.recording ? '录制中…（点上方按钮停止）' : '未录制';
     }
     function countdown(seconds, labelCallback) {
       return new Promise((resolve) => {
@@ -1138,6 +1152,14 @@
         const recording = await invoke('recording_status');
         renderRecording(recording.recording);
       } catch (e) {}
+      try {
+        const macro = await invoke('macro_status');
+        state.macroRunning = !!macro.running;
+        $('macroDot').classList.toggle('on', !!macro.running);
+        $('macroRunState').textContent = macro.running ? '运行中 · 第 ' + macro.rounds + ' 轮' : '未运行';
+        $('macroRun').textContent = macro.running ? '停止宏 (F9)' : '开始宏 (F9)';
+        $('macroRun').classList.toggle('primary', !macro.running);
+      } catch (e) {}
       setTimeout(poll, 500);
     }
 
@@ -1155,3 +1177,4 @@
   </script>
 </body>
 </html>
+
