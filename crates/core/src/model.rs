@@ -165,17 +165,35 @@ impl Action {
     }
 }
 
-/// 一个宏。
+/// 宏绑定的热键（旧版字段）。
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "PascalCase")]
+pub struct Hotkey {
+    pub virtual_key: u32,
+    pub modifiers: u32,
+}
+
+/// 一个宏（字段与旧版 qingdian v1.3.0 的 Data/*.json 对齐）。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub struct Macro {
     pub id: String,
     pub name: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub sort_order: i32,
     pub loop_enabled: bool,
     pub loop_count: i32,
     pub loop_interval_ms: i32,
+    pub hotkey: Option<Hotkey>,
     pub click_mode: String,
     pub click_interval_ms: i32,
+    pub click_double_gap_ms: i32,
+    pub click_hold_ms: i32,
+    pub click_burst_count: i32,
+    pub click_burst_pause_ms: i32,
+    pub click_jitter_ms: i32,
+    pub click_jitter_px: i32,
     pub actions: Vec<Action>,
 }
 
@@ -189,4 +207,5 @@ mod tests {
         assert!(a.describe().contains("点击"));
     }
 }
+
 
