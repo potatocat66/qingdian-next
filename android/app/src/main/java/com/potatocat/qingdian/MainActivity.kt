@@ -1,6 +1,8 @@
-﻿package com.potatocat.qingdian
+package com.potatocat.qingdian
 
+import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Button
@@ -9,10 +11,14 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
-/** 轻点 Android 主界面：开启无障碍权限、设置间隔、开始/停止连点。 */
+/**
+ * 轻点 Android 主界面：开启无障碍/悬浮窗权限、拾取坐标、设置间隔、开始/停止连点。
+ */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusView: TextView
+    private lateinit var coordinateView: TextView
+    private lateinit var intervalInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,13 +41,34 @@ class MainActivity : AppCompatActivity() {
         }
         layout.addView(openSettings)
 
-        val intervalInput = EditText(this).apply {
+        coordinateView = TextView(this).apply {
+            textSize = 14f
+            text = "点击坐标：屏幕中心（未拾取）"
+        }
+        layout.addView(coordinateView)
+
+        val overlayButton = Button(this).apply { text = "悬浮窗拾取坐标" }
+        overlayButton.setOnClickListener {
+            if (!Settings.canDrawOverlays(this)) {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } else {
+                OverlayService.start(this)
+            }
+        }
+        layout.addView(overlayButton)
+
+        intervalInput = EditText(this).apply {
             hint = "点击间隔（毫秒）"
             setText("100")
         }
         layout.addView(intervalInput)
 
-        val startButton = Button(this).apply { text = "开始连点（屏幕中心）" }
+        val startButton = Button(this).apply { text = "开始连点" }
         startButton.setOnClickListener {
             val service = QingDianAccessibilityService.instance
             if (service == null) {
@@ -49,8 +76,8 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val interval = intervalInput.text.toString().toLongOrNull() ?: 100L
-            val metrics = resources.displayMetrics
-            service.startClicking(interval, metrics.widthPixels / 2f, metrics.heightPixels / 2f)
+            val (x, y) = clickTarget()
+            service.startClicking(interval, x, y)
             refreshStatus()
         }
         layout.addView(startButton)
@@ -67,7 +94,31 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        refreshCoordinate()
         refreshStatus()
+    }
+
+    private fun clickTarget(): Pair<Float, Float> {
+        val metrics = resources.displayMetrics
+        val prefs = getSharedPreferences(OverlayService.PREFS, Context.MODE_PRIVATE)
+        val savedX = prefs.getInt("click_x", -1)
+        val savedY = prefs.getInt("click_y", -1)
+        return if (savedX >= 0 && savedY >= 0) {
+            savedX.toFloat() to savedY.toFloat()
+        } else {
+            metrics.widthPixels / 2f to metrics.heightPixels / 2f
+        }
+    }
+
+    private fun refreshCoordinate() {
+        val (x, y) = clickTarget()
+        val prefs = getSharedPreferences(OverlayService.PREFS, Context.MODE_PRIVATE)
+        val picked = prefs.getInt("click_x", -1) >= 0
+        coordinateView.text = if (picked) {
+            "点击坐标：($x, $y)（已拾取）"
+        } else {
+            "点击坐标：($x, $y)（屏幕中心，可用悬浮窗拾取）"
+        }
     }
 
     private fun refreshStatus() {
