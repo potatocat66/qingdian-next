@@ -30,6 +30,7 @@ docs/             架构与迁移说明
 
 - M0 骨架完成：`cargo check --workspace` / `cargo test --workspace` 通过（GNU 工具链验证）
 - M1 文字脚本 DSL 已移植：中英文关键字、行号报错、块嵌套校验、export 往返（含 findcolor/findimage）
+- M3 连点引擎 + Tauri 命令 + 前端界面：5 种点击模式、抖动、上限、F8/F12 热键、脚本运行（3 项引擎测试）
 - M2 Tauri 2 壳已可编译：`cargo check/build -p qingdian-desktop` 在本机 GNU 工具链通过（19s 检查 / 146s 构建）；沙箱内 GUI 启动验证受限，改由 CI 验证
 - M2 Windows 全局热键完成：独立消息循环线程 + RegisterHotKey，事件通过 channel 提供（2 项测试，1 项真实注册手动测试）
 - M2 Windows 宏运行器完成：解释器接入 SendInput/截屏/找色/找图，`run_script()` 可执行完整脚本（8 项测试，1 项真实输入手动测试）
@@ -51,6 +52,7 @@ docs/             架构与迁移说明
 
 旧版 qingdian（WinUI）继续作为已发布版本存在；
 新版完成并经用户确认前，不创建 tag、不创建 Release、不推送发布说明。
+
 
 
 

@@ -51,16 +51,24 @@ impl Capabilities {
     }
 }
 
-pub trait InputBackend {
+pub use clicker::{ClickConfig, ClickEngine, ClickMode, ClickPosition, ClickSnapshot};
+
+pub trait InputBackend: Send {
     fn click(&self, x: i32, y: i32, button: qingdian_core::MouseButton) -> Result<(), String>;
     fn move_to(&self, x: i32, y: i32) -> Result<(), String>;
     fn key(&self, virtual_key: u32, modifiers: u32) -> Result<(), String>;
     fn scroll(&self, up: bool, notches: i32) -> Result<(), String>;
+    fn cursor(&self) -> (i32, i32);
+    fn button_down(&self, button: qingdian_core::MouseButton) -> Result<(), String>;
+    fn button_up(&self, button: qingdian_core::MouseButton) -> Result<(), String>;
+    fn release_all(&self) -> Result<(), String>;
 }
 
 pub trait ScreenBackend {
     fn size(&self) -> (i32, i32);
 }
+
+pub mod clicker;
 
 #[cfg(windows)]
 pub mod hotkey;
@@ -73,6 +81,7 @@ pub trait HotkeyBackend {
     fn register(&mut self, id: u32, key: u32) -> Result<(), String>;
     fn unregister(&mut self, id: u32);
 }
+
 
 
 

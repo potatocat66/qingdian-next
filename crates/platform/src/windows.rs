@@ -1,4 +1,4 @@
-//! Windows 平台实现：输入注入、光标、屏幕尺寸、GDI 截图、找色。
+﻿//! Windows 平台实现：输入注入、光标、屏幕尺寸、GDI 截图、找色。
 
 #![cfg(windows)]
 
@@ -68,6 +68,35 @@ impl InputBackend for WindowsInput {
     fn scroll(&self, up: bool, notches: i32) -> Result<(), String> {
         let delta = if up { 120 } else { -120 } * notches.max(1);
         send_mouse(0, 0, delta as u32, MOUSEEVENTF_WHEEL)
+    }
+
+    fn cursor(&self) -> (i32, i32) {
+        cursor_position()
+    }
+
+    fn button_down(&self, button: MouseButton) -> Result<(), String> {
+        let flag = match button {
+            MouseButton::Left => MOUSEEVENTF_LEFTDOWN,
+            MouseButton::Right => MOUSEEVENTF_RIGHTDOWN,
+            MouseButton::Middle => MOUSEEVENTF_MIDDLEDOWN,
+        };
+        send_mouse(0, 0, 0, flag)
+    }
+
+    fn button_up(&self, button: MouseButton) -> Result<(), String> {
+        let flag = match button {
+            MouseButton::Left => MOUSEEVENTF_LEFTUP,
+            MouseButton::Right => MOUSEEVENTF_RIGHTUP,
+            MouseButton::Middle => MOUSEEVENTF_MIDDLEUP,
+        };
+        send_mouse(0, 0, 0, flag)
+    }
+
+    fn release_all(&self) -> Result<(), String> {
+        send_mouse(0, 0, 0, MOUSEEVENTF_LEFTUP)?;
+        send_mouse(0, 0, 0, MOUSEEVENTF_RIGHTUP)?;
+        send_mouse(0, 0, 0, MOUSEEVENTF_MIDDLEUP)?;
+        Ok(())
     }
 }
 
@@ -315,3 +344,4 @@ mod tests {
         assert!(width > 0 && height > 0);
     }
 }
+

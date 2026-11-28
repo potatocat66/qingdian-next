@@ -7,11 +7,12 @@
     "frontendDist": "ui"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "轻点",
         "width": 1000,
-        "height": 700,
+        "height": 760,
         "resizable": true
       }
     ],

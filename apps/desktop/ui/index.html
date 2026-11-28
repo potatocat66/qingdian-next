@@ -1,42 +1,195 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>轻点</title>
   <style>
-    body { font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #f3f3f3; margin: 0; }
-    .wrap { max-width: 720px; margin: 60px auto; padding: 0 24px; }
-    h1 { font-size: 28px; margin: 0 0 6px; }
-    .sub { color: #666; margin-bottom: 24px; }
-    .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; padding: 18px 20px; }
-    button { background: #0f6cbd; color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: #f5f5f5; color: #1a1a1a; font-size: 14px;
+    }
+    .page { max-width: 860px; margin: 0 auto; padding: 24px 28px 40px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #3d9bf0, #0b57a8);
+      display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px;
+    }
+    h1 { font-size: 24px; margin: 0; font-weight: 600; }
+    .sub { color: #666; font-size: 12px; margin-top: 2px; }
+    .card {
+      background: #fff; border: 1px solid #e3e3e3; border-radius: 10px;
+      padding: 16px 18px; margin-bottom: 14px;
+    }
+    .row { display: flex; align-items: center; gap: 14px; padding: 8px 0; flex-wrap: wrap; }
+    .row + .row { border-top: 1px solid #f0f0f0; }
+    .label { width: 120px; color: #333; }
+    .hint { color: #888; font-size: 12px; }
+    input[type="number"], select {
+      width: 110px; padding: 6px 8px; border: 1px solid #d0d0d0; border-radius: 6px; background: #fff;
+      font-size: 14px;
+    }
+    select { width: 170px; }
+    button {
+      border: 0; border-radius: 6px; padding: 8px 18px; font-size: 14px; cursor: pointer;
+      background: #0f6cbd; color: #fff;
+    }
     button:hover { background: #115ea3; }
-    code { background: #f0f0f0; padding: 2px 6px; border-radius: 4px; }
+    button.secondary { background: #e8e8e8; color: #222; }
+    button.secondary:hover { background: #dcdcdc; }
+    button:disabled { opacity: .45; cursor: default; }
+    #status { font-weight: 600; }
+    .status-bar { display: flex; align-items: center; gap: 12px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #bbb; }
+    .dot.on { background: #13a10e; box-shadow: 0 0 0 3px #13a10e22; }
+    textarea {
+      width: 100%; min-height: 150px; padding: 10px; border: 1px solid #d0d0d0; border-radius: 8px;
+      font-family: Consolas, "Cascadia Mono", monospace; font-size: 13px; resize: vertical;
+    }
+    pre {
+      background: #1e1e1e; color: #dcdcdc; padding: 12px; border-radius: 8px;
+      font-size: 12px; max-height: 220px; overflow: auto; white-space: pre-wrap;
+    }
+    .keys kbd {
+      background: #f0f0f0; border: 1px solid #d5d5d5; border-bottom-width: 2px;
+      border-radius: 5px; padding: 2px 7px; font-size: 12px; margin-right: 4px;
+    }
+    .caps { color: #777; font-size: 12px; word-break: break-all; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>轻点</h1>
-    <div class="sub">跨平台重写版 · Tauri 2 + Rust 核心（开发中）</div>
+  <div class="page">
+    <header>
+      <div class="logo">◤</div>
+      <div>
+        <h1>轻点</h1>
+        <div class="sub">跨平台重写版 · Tauri 2 + Rust · 开发预览</div>
+      </div>
+    </header>
+
     <div class="card">
-      <p>前端已加载。点击按钮测试与 Rust 后端的通信：</p>
-      <button id="ping">调用 ping</button>
-      <p>结果：<code id="result">—</code></p>
+      <div class="row">
+        <span class="label">点击间隔</span>
+        <input id="interval" type="number" min="1" value="100" />
+        <span class="hint">毫秒（越小越快）</span>
+        <span class="label" style="width:auto">次数上限</span>
+        <input id="limit" type="number" min="0" value="0" />
+        <span class="hint">0 = 无限</span>
+      </div>
+      <div class="row">
+        <span class="label">点击模式</span>
+        <select id="mode">
+          <option value="single">单点（连续）</option>
+          <option value="double">双击</option>
+          <option value="hold">长按</option>
+          <option value="alternate">左右交替</option>
+          <option value="burst">连点后停顿</option>
+        </select>
+        <span class="label" style="width:auto">鼠标键</span>
+        <select id="button">
+          <option value="left">左键</option>
+          <option value="middle">中键</option>
+          <option value="right">右键</option>
+        </select>
+      </div>
+      <div class="row">
+        <span class="label">拟人化抖动</span>
+        <input id="jitterMs" type="number" min="0" value="0" />
+        <span class="hint">间隔 ±ms</span>
+        <input id="jitterPx" type="number" min="0" value="0" />
+        <span class="hint">落点 ±px（0 关闭）</span>
+      </div>
+      <div class="row status-bar">
+        <button id="startBtn">开始连点（F8）</button>
+        <button id="stopBtn" class="secondary">停止（F12）</button>
+        <span class="dot" id="dot"></span>
+        <span id="status">未运行</span>
+      </div>
+      <div class="row keys">
+        <span class="label">热键</span>
+        <span><kbd>F8</kbd> 开始/停止连点 <kbd>F12</kbd> 紧急停止（窗口失焦也有效）</span>
+      </div>
     </div>
+
+    <div class="card">
+      <div class="row" style="border:0">
+        <span class="label" style="width:auto;font-weight:600">脚本</span>
+        <span class="hint">支持 set / if / while / for / findcolor / findimage，与旧版语法一致</span>
+      </div>
+      <textarea id="script">set n = 0
+for i = 1 to 3
+  log "第 " + i + " 次"
+end</textarea>
+      <div class="row">
+        <button id="runBtn">运行脚本</button>
+        <span class="hint">脚本在后台线程执行，可随时按 F12 停止（运行器接入后生效）</span>
+      </div>
+      <pre id="output">尚未运行。</pre>
+    </div>
+
+    <div class="card caps" id="caps">正在读取平台能力…</div>
   </div>
+
   <script>
-    const show = (text) => { document.getElementById('result').textContent = text; };
-    document.getElementById('ping').addEventListener('click', async () => {
+    const invoke = (cmd, args) => {
+      if (!window.__TAURI__) return Promise.reject(new Error('非 Tauri 环境'));
+      return window.__TAURI__.core.invoke(cmd, args || {});
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const setStatus = (running, count) => {
+      $('dot').classList.toggle('on', !!running);
+      $('status').textContent = running ? `运行中 · 已点击 ${count} 次` : (count > 0 ? `已停止 · 共 ${count} 次` : '未运行');
+      $('startBtn').disabled = !!running;
+      $('stopBtn').disabled = !running;
+    };
+
+    const poll = async () => {
       try {
-        if (!window.__TAURI__) { show('非 Tauri 环境（浏览器预览）'); return; }
-        const pong = await window.__TAURI__.core.invoke('ping');
-        const info = await window.__TAURI__.core.invoke('platform_info');
-        show(pong + ' · ' + info.os + '/' + info.arch);
-      } catch (error) {
-        show('调用失败：' + error);
-      }
+        const s = await invoke('click_status');
+        setStatus(s.running, s.count);
+      } catch (e) { /* 忽略轮询错误 */ }
+      setTimeout(poll, 500);
+    };
+
+    $('startBtn').addEventListener('click', async () => {
+      try {
+        await invoke('start_click', {
+          intervalMs: Number($('interval').value) || 100,
+          limit: Number($('limit').value) || 0,
+          mode: $('mode').value,
+          button: $('button').value,
+          jitterMs: Number($('jitterMs').value) || 0,
+          jitterPx: Number($('jitterPx').value) || 0,
+        });
+      } catch (e) { $('output').textContent = '启动失败：' + e; }
     });
+
+    $('stopBtn').addEventListener('click', async () => {
+      try { await invoke('stop_click'); } catch (e) { $('output').textContent = '停止失败：' + e; }
+    });
+
+    $('runBtn').addEventListener('click', async () => {
+      $('output').textContent = '运行中…';
+      try {
+        const result = await invoke('run_script_cmd', { text: $('script').value });
+        $('output').textContent = (result.reports || []).join('\n') || ('结果：' + result.outcome);
+      } catch (e) { $('output').textContent = '执行失败：' + e; }
+    });
+
+    (async () => {
+      try {
+        const caps = await invoke('capabilities');
+        const info = await invoke('platform_info');
+        $('caps').textContent = `平台：${info.os}/${info.arch} · 会话：${caps.session} · 输入：${caps.input} · 录制：${caps.record} · 热键：${caps.hotkey} · 截图：${caps.screen}`;
+      } catch (e) {
+        $('caps').textContent = '平台能力读取失败：' + e;
+      }
+      poll();
+    })();
   </script>
 </body>
 </html>
