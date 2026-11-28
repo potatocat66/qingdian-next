@@ -1,4 +1,6 @@
-﻿# 轻点 Next（跨平台重写，开发中，未发布）
+> **测试版（Beta）v0.1.0**：这是大版本重写后的首个公开测试版，功能已可日常使用，但仍有已知限制（见文档）。旧版 v1.3.0 继续保留、不受影响。
+> 下载：见 [Releases](../../releases) · 问题反馈：请开 Issue 并附截图与复现步骤。
+# 轻点 Next（跨平台重写，开发中，未发布）
 
 > 目标：Rust 核心 + Tauri 2，摆脱 WinUI/Windows App SDK。
 > 平台：Windows 完整、Linux 多后端（X11 / libei / uinput）、Android 无障碍服务。
