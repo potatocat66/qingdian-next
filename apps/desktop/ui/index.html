@@ -1,0 +1,42 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>轻点</title>
+  <style>
+    body { font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; background: #f3f3f3; margin: 0; }
+    .wrap { max-width: 720px; margin: 60px auto; padding: 0 24px; }
+    h1 { font-size: 28px; margin: 0 0 6px; }
+    .sub { color: #666; margin-bottom: 24px; }
+    .card { background: #fff; border: 1px solid #e5e5e5; border-radius: 10px; padding: 18px 20px; }
+    button { background: #0f6cbd; color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+    button:hover { background: #115ea3; }
+    code { background: #f0f0f0; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>轻点</h1>
+    <div class="sub">跨平台重写版 · Tauri 2 + Rust 核心（开发中）</div>
+    <div class="card">
+      <p>前端已加载。点击按钮测试与 Rust 后端的通信：</p>
+      <button id="ping">调用 ping</button>
+      <p>结果：<code id="result">—</code></p>
+    </div>
+  </div>
+  <script>
+    const show = (text) => { document.getElementById('result').textContent = text; };
+    document.getElementById('ping').addEventListener('click', async () => {
+      try {
+        if (!window.__TAURI__) { show('非 Tauri 环境（浏览器预览）'); return; }
+        const pong = await window.__TAURI__.core.invoke('ping');
+        const info = await window.__TAURI__.core.invoke('platform_info');
+        show(pong + ' · ' + info.os + '/' + info.arch);
+      } catch (error) {
+        show('调用失败：' + error);
+      }
+    });
+  </script>
+</body>
+</html>

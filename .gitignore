@@ -5,3 +5,5 @@
 Cargo.lock
 build.log
 build.err
+apps/desktop/gen
+apps/desktop/target
