@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -68,7 +68,7 @@ fn build_config(
 }
 
 /// 启动连点（Windows 用 SendInput；其它平台先返回明确错误）。
-pub fn start_click_impl(state: &AppState, config: ClickConfig) -> Result<(), String> {
+fn start_click_impl(state: &AppState, config: ClickConfig) -> Result<(), String> {
     if let Ok(mut guard) = state.clicker.lock() {
         if let Some(mut engine) = guard.take() {
             engine.stop();
@@ -95,7 +95,7 @@ pub fn start_click_impl(state: &AppState, config: ClickConfig) -> Result<(), Str
 }
 
 /// 停止连点。
-pub fn stop_click_impl(state: &AppState) {
+fn stop_click_impl(state: &AppState) {
     if let Ok(mut guard) = state.clicker.lock() {
         if let Some(mut engine) = guard.take() {
             engine.stop();
@@ -256,3 +256,4 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+

@@ -54,8 +54,9 @@ impl SearchScope {
 
 /// 一个宏动作；字段沿用旧版命名（PascalCase 之外保留 Expression/VarName/ParamA..C）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "PascalCase")]
+#[serde(default, rename_all = "PascalCase")]
 pub struct Action {
+    #[serde(rename = "Type")]
     pub kind: ActionKind,
     pub order: i32,
     pub note: String,
@@ -166,7 +167,7 @@ impl Action {
 
 /// 一个宏。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "PascalCase")]
+#[serde(default, rename_all = "PascalCase")]
 pub struct Macro {
     pub id: String,
     pub name: String,
@@ -188,3 +189,4 @@ mod tests {
         assert!(a.describe().contains("点击"));
     }
 }
+
