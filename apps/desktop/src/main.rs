@@ -1,5 +1,11 @@
 ﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// 让 rustc 跟踪前端资源内容：避免只改 HTML 时 Tauri 继续嵌入旧资源
+#[allow(dead_code)]
+const UI_EMBED_INDEX: &str = include_str!("../ui/index.html");
+#[allow(dead_code)]
+const UI_EMBED_ISLAND: &str = include_str!("../ui/island.html");
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -1271,6 +1277,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
