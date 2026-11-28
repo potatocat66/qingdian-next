@@ -1,4 +1,4 @@
-//! 旧版数据兼容性检查工具：
+﻿//! 旧版数据兼容性检查工具：
 //! `cargo run -p qingdian-core --example legacy_check -- <宏目录>`
 
 use std::path::PathBuf;
@@ -11,6 +11,29 @@ fn main() {
 
     println!("目录：{}", directory.display());
     let (macros, errors) = qingdian_core::load_dir(&directory);
+
+    let settings_path = directory.join("settings.json");
+    if settings_path.exists() {
+        match qingdian_core::LegacySettings::load(&settings_path) {
+            Ok(settings) => {
+                println!(
+                    "设置：主题 {}｜语言 {}｜窗口 {}x{}（{},{}）｜间隔 {}ms｜限次 {}｜热键 F8=0x{:02X} F9=0x{:02X} F12=0x{:02X}",
+                    settings.theme,
+                    settings.language,
+                    settings.window_width,
+                    settings.window_height,
+                    settings.window_x,
+                    settings.window_y,
+                    settings.interval_ms(),
+                    settings.click_limit,
+                    settings.click_hotkey,
+                    settings.macro_hotkey,
+                    settings.emergency_hotkey
+                );
+            }
+            Err(error) => println!("设置读取失败：{}", error),
+        }
+    }
 
     println!("宏数量：{}", macros.len());
     let mut total_actions = 0usize;
@@ -54,3 +77,4 @@ fn main() {
         std::process::exit(1);
     }
 }
+

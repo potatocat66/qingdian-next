@@ -10,14 +10,17 @@ pub mod interpreter;
 pub mod model;
 pub mod parser;
 pub mod script;
+pub mod settings;
 pub mod store;
 
 pub use interpreter::*;
 pub use model::*;
 pub use parser::{export, parse, parse_key_combo, split_args};
 pub use script::*;
+pub use settings::LegacySettings;
 pub use store::{load_dir, load_file, save_file, suggest_path};
 
 /// 核心版本，便于兼容性诊断。
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 

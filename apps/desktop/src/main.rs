@@ -365,6 +365,61 @@ fn recording_status(state: tauri::State<'_, AppState>) -> serde_json::Value {
 }
 
 #[tauri::command]
+fn import_legacy_settings(path: String) -> Result<serde_json::Value, String> {
+    let legacy_directory = std::path::Path::new(&path);
+    let legacy = qingdian_core::LegacySettings::load(&legacy_directory.join("settings.json"))?;
+
+    let settings = AppSettings {
+        interval_ms: legacy.interval_ms(),
+        limit: legacy.click_limit.max(0) as u64,
+        mode: legacy.click_mode.to_ascii_lowercase(),
+        button: "left".to_string(),
+        jitter_ms: legacy.click_jitter_ms.max(0) as u32,
+        jitter_px: legacy.click_jitter_px,
+        language: legacy.language.clone(),
+    };
+
+    let directory = data_dir();
+    std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
+    let text = serde_json::to_string_pretty(&settings).map_err(|error| error.to_string())?;
+    std::fs::write(settings_path(), text).map_err(|error| error.to_string())?;
+
+    // 备份旧设置原文
+    let backup = directory.join("legacy_settings.json");
+    legacy.save(&backup)?;
+
+    // 复制旧版宏文件（跳过 settings.json / 日志）
+    let mut migrated = 0usize;
+    let mut copy_errors = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(legacy_directory) {
+        for entry in entries.flatten() {
+            let source = entry.path();
+            if source.extension().and_then(|extension| extension.to_str()) != Some("json") {
+                continue;
+            }
+            if source.file_name().and_then(|name| name.to_str()) == Some("settings.json") {
+                continue;
+            }
+            let target = directory.join(source.file_name().unwrap_or_default());
+            match std::fs::copy(&source, &target) {
+                Ok(_) => migrated += 1,
+                Err(error) => copy_errors.push(format!("{}：{}", source.display(), error)),
+            }
+        }
+    }
+
+    Ok(serde_json::json!({
+        "settings": settings,
+        "backup": backup.display().to_string(),
+        "migratedMacros": migrated,
+        "copyErrors": copy_errors,
+        "hotkeys": legacy.hotkeys().iter().map(|(label, virtual_key, modifiers)| {
+            serde_json::json!({ "label": label, "virtualKey": virtual_key, "modifiers": modifiers })
+        }).collect::<Vec<_>>(),
+    }))
+}
+
+#[tauri::command]
 fn load_settings() -> serde_json::Value {
     match serde_json::to_value(load_settings_from_disk()) {
         Ok(value) => value,
@@ -450,7 +505,8 @@ fn main() {
             run_macro_cmd,
             start_recording,
             stop_recording,
-            recording_status
+            recording_status,
+            import_legacy_settings
         ])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -561,6 +617,7 @@ fn main() {
         .run(tauri::generate_context!())
         .expect("运行 Tauri 应用失败");
 }
+
 
 
 
