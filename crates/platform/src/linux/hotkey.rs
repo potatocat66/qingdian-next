@@ -271,6 +271,9 @@ pub fn capabilities() -> crate::Capabilities {
     let input = match session {
         SessionKind::X11 => BackendKind::X11XTest,
         SessionKind::Wayland => {
+            let portal = crate::linux::portal::PortalProbe::detect();
+            notes.push(portal.screenshot_hint.clone());
+            notes.push(portal.global_shortcuts_hint.clone());
             if uinput_available() {
                 notes.push("Wayland：/dev/uinput 可用，当前版本将使用相对输入（绝对定位需 libei）".to_string());
                 BackendKind::LinuxUinput
@@ -311,6 +314,7 @@ mod tests {
         }
     }
 }
+
 
 
 

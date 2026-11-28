@@ -1,11 +1,13 @@
 ﻿//! Linux 平台后端：X11（XTest/XGrabKey/XGetImage）、Wayland（uinput）。
 
 pub mod hotkey;
+pub mod portal;
 pub mod record;
 pub mod uinput;
 pub mod x11;
 
 pub use hotkey::{capabilities, keysym_to_vk, uinput_available, LinuxHotkeyEvent, LinuxHotkeyManager};
+pub use portal::PortalProbe;
 pub use record::X11Recorder;
 pub use uinput::{vk_to_keycode, UinputBackend};
 pub use x11::{capture_screen, vk_to_keysym, X11Backend};
@@ -27,4 +29,5 @@ pub fn connect_input() -> Result<Box<dyn InputBackend>, String> {
     }
     Err("没有可用的 Linux 输入后端（X11 连接失败且 /dev/uinput 不可写）".to_string())
 }
+
 

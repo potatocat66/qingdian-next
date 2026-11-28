@@ -1,0 +1,49 @@
+﻿# 轻点重写版 · 当前状态（给用户看的总览）
+
+## 一句话
+
+旧版（WinUI 3 + .NET）→ 新版（Rust 核心 + Tauri 2），Windows 功能已基本齐备，
+Linux 三套注入后端与打包配置就绪，Android 无障碍服务与截屏找色已实现但未编译验证；
+**未发布任何 Release，旧版 v1.3.0 保持不动**。
+
+## 怎么试用（Windows）
+
+```powershell
+cd C:\Users\potato_cat\Documents\deepseek-harness\default-workspace\qingdian-next
+pwsh scripts\dev-env.ps1          # 设置 GNU 工具链环境
+cargo build -p qingdian-desktop
+.\target\debug\qingdian-desktop.exe
+```
+
+> 注意：本会话沙箱内无法显示 GUI 窗口，需要你在真实桌面双击运行验证。
+> 首次运行会自动在 exe 同目录创建 `Data/`，可点「从旧版迁移」导入旧设置与宏。
+
+## 已完成并验证
+
+| 项目 | 证据 |
+|---|---|
+| 核心模型/脚本/表达式/解释器 | 34 项 Rust 单测 |
+| 找图（金字塔 + 多尺度）、找色 | 算法单测 + 运行器接入 |
+| Windows 注入/截图/热键/录制/托盘/连点 | 构建通过 + 手动输入测试（移动光标） |
+| 旧版宏/设置兼容 | 用真实 `D:\Apps\winui-clicker\Data` 验证，0 读取错误 |
+| Linux X11/Wayland 后端 | `cargo check --target x86_64-unknown-linux-gnu` 通过 |
+| CI（Windows/Linux/Android 构建） | 工作流已写好，待仓库远程与批准后启用 |
+| 打包 | NSIS/deb/AppImage 配置 + 打包脚本 |
+
+## 未完成 / 需环境验证
+
+| 项目 | 状态 |
+|---|---|
+| GUI 窗口真实冒烟 | 需你桌面运行（沙箱限制） |
+| Linux 运行时（X11/Wayland 注入、热键、截图） | 需 CI 或真机；本机无 WSL/Docker |
+| Wayland libei 绝对定位、portal 接入 | 未实现，已有能力探测与降级提示 |
+| Android 编译与真机测试 | 无 Android SDK；CI 已配置 assembleDebug |
+| Android 找图 JNI / 脚本运行 | 仅有设计文档与找色 Kotlin 实现 |
+| 旧版功能微调（点击音效、倒计时、窗口隐藏等） | 部分设置已迁移，行为待逐项对齐 |
+
+## 下一步建议
+
+1. 你在桌面运行一次新 exe，确认界面/连点/热键/托盘可用
+2. 允许后创建新仓库并启用 CI（三平台构建 + 模拟器/真机测试）
+3. 继续补齐 Wayland portal、Android JNI 找图、Linux 打包实测
+4. 全部通过后再讨论发布（发布前不推送、不打 tag、不建 Release）
