@@ -39,6 +39,14 @@ cargo build -p qingdian-desktop
 | CI（Windows/Linux/Android 构建） | 工作流已写好，待仓库远程与批准后启用 |
 | 打包 | NSIS/deb/AppImage 配置 + 打包脚本 |
 
+## GUI 启动验证记录（2026-11-28）
+
+- 本开发会话（DSH 沙箱）内多次尝试启动 `target/debug/qingdian-desktop.exe`：
+  - `cmd /c start`：命令成功返回（exit 0），但 6 秒后进程不存在（被作业对象回收/沙箱限制）
+  - 直接 `Start-Process`：工具调用阻塞超时（GUI 进程无法在此环境完成初始化）
+- 依赖检查：exe 仅依赖系统 DLL + 本地 `WebView2Loader.dll`，无缺失 MinGW 运行库
+- 结论：**GUI 必须在真实桌面环境手动运行验证**；沙箱内无法显示窗口
+
 ## 未完成 / 需环境验证
 
 | 项目 | 状态 |
@@ -64,6 +72,7 @@ cargo build -p qingdian-desktop
 2. 允许后创建新仓库并启用 CI（三平台构建 + 模拟器/真机测试）
 3. 继续补齐 Wayland portal、Android JNI 找图、Linux 打包实测
 4. 全部通过后再讨论发布（发布前不推送、不打 tag、不建 Release）
+
 
 
 
