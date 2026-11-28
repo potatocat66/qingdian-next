@@ -52,6 +52,7 @@ impl Capabilities {
 }
 
 pub use clicker::{ClickConfig, ClickEngine, ClickMode, ClickPosition, ClickSnapshot};
+pub use record::{to_actions, RecordedEvent, RecorderState, Sample};
 pub use session::{current_os, detect_from, detect_session};
 
 pub trait InputBackend: Send {
@@ -70,6 +71,7 @@ pub trait ScreenBackend {
 }
 
 pub mod clicker;
+pub mod record;
 pub mod session;
 
 #[cfg(target_os = "linux")]
@@ -85,6 +87,7 @@ pub trait HotkeyBackend {
     fn register(&mut self, id: u32, key: u32) -> Result<(), String>;
     fn unregister(&mut self, id: u32);
 }
+
 
 
 
